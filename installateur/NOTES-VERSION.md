@@ -11,7 +11,7 @@
   - **KARAMEL** : distorsion dont le grain évolue, égaliseur 5 bandes et BOOST ;
   - **ORBITE** : la guitare en fragments, entre quatre mondes, avec GEL ;
   - **GRAVITÉ** : octaver polyphonique, avec SAUT.
-- **17 presets** de plus (32 au total), dont trois de Jérôme Soler : **JSG CLAIR** (celui du démarrage), **guit sat** et **JSG - sat 1**.
+- **16 presets** de plus (31 au total), dont deux de Jérôme Soler : **JSG CLAIR** (celui du démarrage) et **JSG - sat 1**.
 - **Vos presets sont des fichiers** dans `Documents\JSG Guitar\Presets`, partagés entre le logiciel et le plug-in.
   Ceux de la 0.1.0 sont récupérés au premier lancement.
 - **Mode exclusif de Windows** : corrige le « son de l'espace » de certaines cartes avec un petit tampon.

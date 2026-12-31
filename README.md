@@ -36,7 +36,7 @@ Si JSG Guitar vous plaît, le meilleur moyen de nous remercier est d'**écouter 
 - Simulation d'ampli **guitare** et **basse** (choix au démarrage), avec baffles, micros et pièces
 - **16 pédales** intégrées, dont six créations JSG avec leur fenêtre de réglage : ARPÈGE, ARPÈGE 2, WAH AUTO, KARAMEL, ORBITE et GRAVITÉ
 - Égaliseur, réverbération, chargement de réponses impulsionnelles (IR)
-- 32 presets d'usine, dont trois du guitariste de JSG ; les vôtres sont des fichiers dans `Documents\JSG Guitar\Presets`, partagés entre le logiciel et le plug-in
+- 31 presets d'usine, dont deux du guitariste de JSG ; les vôtres sont des fichiers dans `Documents\JSG Guitar\Presets`, partagés entre le logiciel et le plug-in
 - Accordeur
 - Lecteur de playbacks avec réglage de la **vitesse** et de la **tonalité** (en demi-tons)
 - Enregistrement **REC** en WAV 24 bits ou MP3 320 / 192 kbit/s

@@ -13,11 +13,16 @@ if not defined ISCC if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%P
 if not defined ISCC if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not defined ISCC (echo Inno Setup 6 introuvable : installez-le gratuitement depuis jrsoftware.org, puis relancez. & goto erreur)
 echo Fabrication de l'installateur...
-"%ISCC%" /Q "%~dp0JSGGuitar.iss"
+rem JSG_ESSAI=1 : installateur d'essai, dans un autre dossier et sous un autre nom que celui a distribuer
+set "NOM=JSG Guitar Setup"
+set "DOSSIER=sortie"
+if defined JSG_ESSAI set "NOM=ESSAI non signe - JSG Guitar Setup"
+if defined JSG_ESSAI set "DOSSIER=essai"
+"%ISCC%" /Q "/O%~dp0%DOSSIER%" "/F%NOM%" "%~dp0JSGGuitar.iss"
 if errorlevel 1 goto erreur
 echo.
-echo Termine : sortie\JSG Guitar Setup.exe
-explorer "%~dp0sortie"
+echo Termine : %DOSSIER%\%NOM%.exe
+explorer "%~dp0%DOSSIER%"
 if not defined CI pause
 exit /b 0
 :erreur

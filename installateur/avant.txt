@@ -6,7 +6,7 @@ Site du groupe : jeromesolergroup.com
 NOUVEAU DANS LA VERSION 0.2.0 (V12 « GRAVITÉ »)
 - Six pédales originales : ARPÈGE, ARPÈGE 2, WAH AUTO, KARAMEL, ORBITE et GRAVITÉ.
 - Pilotes ASIO, dans TOOLS > RÉGLAGES AUDIO.
-- 32 presets, dont trois de Jérôme Soler ; vos presets sont rangés dans Documents\JSG Guitar\Presets.
+- 31 presets, dont deux de Jérôme Soler ; vos presets sont rangés dans Documents\JSG Guitar\Presets.
 Une version plus ancienne est remplacée ; vos presets et réglages sont gardés.
 
 CE QUI VA ÊTRE INSTALLÉ (chaque partie peut être décochée à l'étape suivante)

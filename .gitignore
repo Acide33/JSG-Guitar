@@ -34,6 +34,7 @@ sources/plugin/build/
 
 # Installateur produit
 installateur/sortie/
+installateur/essai/
 installateur/fichiers/
 installateur/playbacks/
 
