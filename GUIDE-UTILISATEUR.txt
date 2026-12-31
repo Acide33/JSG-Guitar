@@ -114,6 +114,9 @@ même dossier : un preset fait dans l'un apparaît dans l'autre.
 - Partage : envoyez un fichier .jsgpreset ; posé dans le dossier, il apparaît
   dans la liste (revenez dans la fenêtre de JSG Guitar).
 - Menu des presets > « Ouvrir le dossier des presets ».
+- Au démarrage, JSG Guitar s'ouvre sur le preset « JSG CLAIR ». Pour revenir à
+  vos derniers réglages à la place : menu des presets > « Retrouver mes
+  derniers réglages au démarrage ». Enregistrez vos sons pour les garder.
 Au premier lancement de cette version, les presets enregistrés avant (dans
 l'ancienne fenêtre Edge ou dans la fenêtre actuelle) sont récupérés et
 écrits dans ce dossier, une seule fois. Un fichier existant n'est jamais

@@ -187,7 +187,11 @@ let presetFolder = '';
 function storedPresets() {
   try { const l = JSON.parse(localStorageGet('jsg.userPresets') || '[]'); return Array.isArray(l) ? l : []; } catch { return []; }
 }
-export const userPresets = () => (fileStore ? filePresets : storedPresets());
+// Un preset personnel identique à un preset d'usine (même nom, mêmes réglages) n'est pas affiché deux fois.
+export const userPresets = () => (fileStore ? filePresets : storedPresets()).filter((p) => {
+  const same = factoryPresets.find((f) => f.values && f.name === p.name);
+  return !same || presetToXml(same) !== presetToXml(p);
+});
 function storeUserPresets(list) { localStorageSet('jsg.userPresets', JSON.stringify(list)); }
 export const presetsInFiles = () => !!fileStore;
 export const getPresetFolder = () => presetFolder;
@@ -243,7 +247,7 @@ export async function useFilePresets(a) {
 
 /** Tous les presets : d'usine puis ceux de l'utilisateur. */
 export const allPresets = () => [...factoryPresets.map((p) => ({ ...p, factory: true })), ...userPresets()];
-export const presetIsBass = (p) => (p.factory ? isBassPreset(p) : (p.values?.instrument ?? 0) > 0.5);
+export const presetIsBass = isBassPreset;
 
 function resetToDefaults() {
   for (const p of params) if (p.inPresets) set(p.id, p.def, { save: false });
@@ -253,7 +257,7 @@ function resetToDefaults() {
 export function loadPreset(preset) {
   resetToDefaults();
 
-  if (preset.factory) {
+  if (preset.settings) {
     for (const [id, v] of Object.entries(preset.settings)) set(id, v, { save: false });
     for (const [slot, id, knobs, data] of preset.pedals) {
       placePedal(slot, id, true, data ? data() : null);
@@ -271,14 +275,17 @@ export function loadPreset(preset) {
   }
 
   presetName = preset.name;
+  presetIsFactory = !!preset.factory;
   scheduleSave();
   refresh();
 }
 
+let presetIsFactory = true;   // pour distinguer un preset personnel qui porte le nom d'un preset d'usine
 export function stepPreset(delta) {
   const list = allPresets();
   const bass = isBassMode();
-  let i = list.findIndex((p) => p.name === presetName);
+  let i = list.findIndex((p) => p.name === presetName && !!p.factory === presetIsFactory);
+  if (i < 0) i = list.findIndex((p) => p.name === presetName);
   for (let tries = 0; tries < list.length; tries++) {
     i = ((i < 0 ? (delta > 0 ? -1 : 0) : i) + (delta >= 0 ? 1 : -1) + list.length) % list.length;
     if (presetIsBass(list[i]) === bass) { loadPreset(list[i]); return; }
@@ -416,10 +423,15 @@ export function restoreSession() {
       data.slots.forEach((t, i) => (slotTypes[i] = t < pedals.length ? t : -1));
       for (let i = 0; i < numSlots; i++) slotData[i] = readData(slotTypes[i], data.data?.[i]);
       presetName = data.presetName || '';
-      return true;
+      if (keepsLastSession()) return true;
     }
   } catch { /* session illisible : on repart du premier preset */ }
 
+  // Le logiciel s'ouvre sur le premier preset ; les réglages hors presets (volumes…) restent ceux de la dernière fois
   loadPreset({ ...factoryPresets[0], factory: true });
   return false;
 }
+
+/** Au démarrage : premier preset d'usine (par défaut), ou réglages de la dernière fois. */
+export const keepsLastSession = () => localStorageGet('jsg.keepSession') === '1';
+export const setKeepsLastSession = (on) => localStorageSet('jsg.keepSession', on ? '1' : '0');

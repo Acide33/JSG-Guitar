@@ -144,6 +144,8 @@ function showPresetMenu(anchor) {
     { text: 'Enregistrer sous…', onClick: askPresetName },
     { text: 'Supprimer ce preset', disabled: !isUser, onClick: () => S.deleteUserPreset(current) });
   if (S.presetsInFiles()) items.push({ text: 'Ouvrir le dossier des presets', onClick: () => audio.send({ t: 'presetOpenFolder' }) });
+  if (!plugin) items.push({ text: 'Retrouver mes derniers réglages au démarrage', checked: S.keepsLastSession(),
+    onClick: () => S.setKeepsLastSession(!S.keepsLastSession()) });
   showMenu(items, anchor);
 }
 

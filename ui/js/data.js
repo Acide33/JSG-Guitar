@@ -220,7 +220,43 @@ export const knobFormat = (k, pos) => {
 //------------------------------------------------------------------------------
 // Presets d'usine (seuls les réglages différents des valeurs par défaut sont listés)
 // pédales : [emplacement, identifiant, valeurs réelles des potards]
+// Les presets de Jérôme (« values ») sont au format des fichiers .jsgpreset : réglages complets, potards de 0 à 1.
+// Le premier de la liste est celui du démarrage.
 export const factoryPresets = [
+  { name: 'JSG CLAIR',
+    values: { channel: 0, bright: 1, input: 14.2, gain: 6, bass: 3.6, mid: 4.2, treble: 8.4, presence: 5.3, master: 4.9, cabOn: 1,
+      cabType: 2, micOn: 1, micType: 4, roomOn: 1, roomType: 0, roomLevel: 5, lowCut: 60, highCut: 12000, irOn: 0, eqOn: 0, eq1: 0,
+      eq2: 0, eq3: 0, eq4: 0, eq5: 0, gateOn: 0, gateThreshold: -55, gateDecay: 80, compOn: 0, compLevel: 1.6, compAttack: 2.5,
+      driveOn: 0, driveType: 0, drive: 4, fxOn: 1, fxChorus: 0, fxDelay: 1, fxReverb: 1, fxMix: 5, fxTime: 380, fxFeedback: 3.5,
+      fxLevel: 1.6, instrument: 0, bassCab: 0, diBlend: 4 },
+    pedals: [
+      { slot: 0, id: 'compressor', on: true, k: [0.5, 0.5, 0.55, 0.5] },
+      { slot: 8, id: 'chorus', on: false, k: [0.53155, 0.5, 0.5, 0.5] },
+      { slot: 9, id: 'reverb', on: true, k: [0.3, 0.5, 0.5, 0.5] }] },
+  { name: 'guit sat',
+    values: { channel: 2, bright: 0, input: 0, gain: 6.5, bass: 5.5, mid: 4.5, treble: 6, presence: 6, master: 7.6, cabOn: 1, cabType: 0,
+      micOn: 1, micType: 2, roomOn: 1, roomType: 0, roomLevel: 5, lowCut: 60, highCut: 12000, irOn: 0, eqOn: 0, eq1: 0, eq2: 0,
+      eq3: 0, eq4: 0, eq5: 0, gateOn: 0, gateThreshold: -55, gateDecay: 80, compOn: 0, compLevel: 5, compAttack: 10, driveOn: 0,
+      driveType: 0, drive: 4, fxOn: 0, fxChorus: 0, fxDelay: 0, fxReverb: 1, fxMix: 5, fxTime: 380, fxFeedback: 3.5, fxLevel: 3,
+      instrument: 0, bassCab: 0, diBlend: 4 },
+    pedals: [
+      { slot: 0, id: 'gate', on: true, k: [0.41667, 0.45155, 0.5, 0.5] },
+      { slot: 1, id: 'screamer', on: true, k: [0.41111, 0.5, 0.6, 0.5] },
+      { slot: 2, id: 'distortion', on: true, k: [0.38148, 0.5, 0.73704, 0.5] },
+      { slot: 8, id: 'delay', on: true, k: [0.66191, 0.3, 0.25, 0.5] },
+      { slot: 9, id: 'reverb', on: true, k: [0.2, 0.5, 0.5, 0.5] }] },
+  { name: 'JSG - sat 1',
+    values: { channel: 2, bright: 0, input: 0, gain: 5, bass: 5.5, mid: 4.5, treble: 6.1, presence: 7.8, master: 4.8, cabOn: 1, cabType: 0,
+      micOn: 1, micType: 2, roomOn: 1, roomType: 0, roomLevel: 5, lowCut: 60, highCut: 12000, irOn: 0, eqOn: 0, eq1: 0, eq2: 0,
+      eq3: 0, eq4: 0, eq5: 0, gateOn: 0, gateThreshold: -78, gateDecay: 10, compOn: 0, compLevel: 5, compAttack: 10, driveOn: 0,
+      driveType: 0, drive: 4, fxOn: 1, fxChorus: 0, fxDelay: 1, fxReverb: 1, fxMix: 5, fxTime: 380, fxFeedback: 3.5, fxLevel: 1.7,
+      instrument: 0, bassCab: 0, diBlend: 4 },
+    pedals: [
+      { slot: 0, id: 'gate', on: true, k: [0.03741, 0.09333, 0.5, 0.5] },
+      { slot: 1, id: 'screamer', on: true, k: [0.09852, 0.5, 0.6, 0.5] },
+      { slot: 2, id: 'distortion', on: true, k: [0.83407, 0.71926, 0.71926, 0.5] },
+      { slot: 8, id: 'delay', on: true, k: [0.66191, 0.3, 0.26074, 0.5] },
+      { slot: 9, id: 'reverb', on: true, k: [0.2, 0.5, 0.5, 0.5] }] },
   { name: '01 - Modern Lead',
     settings: { channel: 2, gain: 6.5, bass: 5.5, mid: 4.5, treble: 6, presence: 6 },
     pedals: [[0, 'gate', [-55, 80]], [1, 'screamer', [3, 5, 6]], [8, 'delay', [380, 3, 2.5]], [9, 'reverb', [2, 5, 5]]] },
@@ -311,7 +347,7 @@ export const factoryPresets = [
                 roomOn: 0, gateOn: 1, gateThreshold: -60 }, pedals: [] },
 ];
 
-export const isBassPreset = (preset) => (preset.settings?.instrument ?? 0) > 0.5;
+export const isBassPreset = (preset) => ((preset.settings ?? preset.values)?.instrument ?? 0) > 0.5;
 
 // Morceaux du groupe : pack séparé « JSG Playbacks » (CC BY-NC 4.0), à copier dans ui/playbacks/
 export const playbacks = [
