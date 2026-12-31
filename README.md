@@ -15,9 +15,9 @@ JSG Guitar est développé par **Jérôme Soler**, guitariste et chanteur du **J
 Le groupe partage gratuitement **8 playbacks de JSG sans la guitare**, pour jouer avec lui :
 Abrut shift, AT, Dissapoinement, Double tape, JS Confinement, Karamel, Rock F, Soso.
 
-Ils forment un pack séparé, **« JSG Playbacks »**, sous licence **Creative Commons BY-NC 4.0** :
+Ils sont proposés dans l'installateur Windows et en pack séparé, **« JSG Playbacks »**, sous licence **Creative Commons BY-NC 4.0** :
 vous pouvez les partager, jouer dessus, les remixer et publier vos vidéos, en créditant le groupe,
-tant que ce n'est pas commercial. Le pack fonctionne avec JSG Guitar mais aussi avec n'importe quel lecteur ou logiciel audio.
+tant que ce n'est pas commercial. Ils fonctionnent avec JSG Guitar mais aussi avec n'importe quel lecteur ou logiciel audio.
 
 Discographie :
 - ***STOP*** — 3ᵉ album (2026)
@@ -58,7 +58,9 @@ Configuration : Windows 10 ou 11 64 bits, une carte son avec entrée instrument.
 
 ### Mac (prototype)
 
-Téléchargez **`JSG Guitar.dmg`**, ouvrez-le et glissez JSG Guitar dans Applications.
+La version Mac n'est pas encore publiée : elle n'a pas été essayée sur un vrai Mac. En attendant, on peut la compiler (voir plus bas).
+
+Ouvrez **`JSG Guitar.dmg`** et glissez JSG Guitar dans Applications.
 macOS 12 ou plus récent, Mac Apple (M1 à M4) ou Intel. Au premier lancement, macOS demande l'accès au « micro » :
 c'est l'entrée de votre carte son, acceptez. Si la version n'est pas signée par Apple, autorisez-la une fois dans
 Réglages Système > Confidentialité et sécurité > « Ouvrir quand même ». Détails : [installateur/LISEZMOI-MAC.txt](installateur/LISEZMOI-MAC.txt).
@@ -125,7 +127,7 @@ Compilation croisée depuis Linux ou macOS avec zig 0.13 : `sources/build_zig.sh
 |---|---|
 | Code source (`sources/src`, `sources/moteur`, `ui/js`, `ui/css`, `ui/index.html`, scripts de compilation) | **GPL v3 ou ultérieure** — voir [LICENSE](LICENSE) |
 | Images de l'interface (`ui/img`) | **CC BY-SA 4.0** — voir [LICENCE-CONTENUS.md](LICENCE-CONTENUS.md) |
-| Playbacks JSG (pack séparé, non inclus dans ce dépôt) | **CC BY-NC 4.0** — voir la licence fournie avec le pack |
+| Playbacks JSG (dans l'installateur Windows et en pack séparé, non inclus dans ce dépôt) | **CC BY-NC 4.0** — voir la licence fournie avec eux |
 | Nom « JSG Guitar », « JSG Bass », « Jérôme Soler Group » et logos | Marques réservées : une version modifiée doit changer de nom — voir [LICENCE-CONTENUS.md](LICENCE-CONTENUS.md) |
 | Bibliothèques incluses | Voir [LICENCES-TIERS.md](LICENCES-TIERS.md) |
 
@@ -146,17 +148,17 @@ Les corrections et idées sont les bienvenues : voir [CONTRIBUTING.md](CONTRIBUT
 
 ## English
 
-**JSG Guitar** is a free and open-source guitar & bass amp simulator for Windows and macOS (standalone app; VST3 plug-in on Windows), made by Jérôme Soler, guitarist and singer of the French pop rock band **Jérôme Soler Group (JSG)**. The band also shares 8 JSG backing tracks without guitar as a separate free pack (**CC BY-NC 4.0**), so you can play along — download it from [jeromesolergroup.com](http://jeromesolergroup.com) and copy its `playbacks` folder into JSG Guitar's `ui` folder.
+**JSG Guitar** is a free and open-source guitar & bass amp simulator for Windows and macOS (standalone app; VST3 plug-in on Windows), made by Jérôme Soler, guitarist and singer of the French pop rock band **Jérôme Soler Group (JSG)**. The band also shares 8 JSG backing tracks without guitar (**CC BY-NC 4.0**), so you can play along: they are an optional part of the Windows installer.
 
 - Guitar and bass amp simulation, 16 built-in pedals (six JSG originals), EQ, reverb, IR loader, tuner
 - Backing track player with tempo and pitch shifting, WAV / MP3 recording
 - Low-latency ASIO or WASAPI exclusive mode, real latency measurement
 
-**Install:** download `JSG Guitar Setup.exe` (Windows) or `JSG Guitar.dmg` (macOS 12+, Apple Silicon and Intel) from the Releases page.
+**Install:** download `JSG Guitar Setup.exe` (Windows 10/11, 64-bit) from the Releases page. The macOS version is not released yet: it has not been tested on a real Mac.
 
 **Build:** Visual Studio 2022 + CMake + git (+ Inno Setup for the installer) — run `installateur\tout_compiler.bat`. macOS: Xcode + CMake — run `installateur/creer_dmg_mac.sh`. GitHub Actions builds both automatically.
 
-**License:** source code GPL-3.0-or-later, interface artwork CC BY-SA 4.0. The names and logos "JSG Guitar" / "JSG" are reserved: forks must use another name — see `LICENCE-CONTENUS.md`. The backing-track pack is CC BY-NC 4.0.
+**License:** source code GPL-3.0-or-later, interface artwork CC BY-SA 4.0. The names and logos "JSG Guitar" / "JSG" are reserved: forks must use another name — see `LICENCE-CONTENUS.md`. The backing tracks are CC BY-NC 4.0.
 
 **Code signing policy:** see [CODE_SIGNING.md](CODE_SIGNING.md). **Privacy:** JSG Guitar does not send any data over the Internet.
 
