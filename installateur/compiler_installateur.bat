@@ -13,7 +13,8 @@ if not defined ISCC if exist "%ProgramFiles%\Inno Setup 6\ISCC.exe" set "ISCC=%P
 if not defined ISCC if exist "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" set "ISCC=%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe"
 if not defined ISCC (echo Inno Setup 6 introuvable : installez-le gratuitement depuis jrsoftware.org, puis relancez. & goto erreur)
 echo Fabrication de l'installateur...
-"%ISCC%" /Q "%~dp0JSGGuitar.iss" || goto erreur
+"%ISCC%" /Q "%~dp0JSGGuitar.iss"
+if errorlevel 1 goto erreur
 echo.
 echo Termine : sortie\JSG Guitar Setup.exe
 explorer "%~dp0sortie"
