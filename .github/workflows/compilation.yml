@@ -212,9 +212,19 @@ jobs:
         with:
           pattern: JSG-Guitar-*
           path: fichiers
+      # Version déjà préparée ou publiée à la main pour cette étiquette : on n'y touche pas
+      - name: La version existe déjà ?
+        id: existe
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "oui=true" >> "$GITHUB_OUTPUT"
+          fi
       # Le .dmg Mac sera ajouté quand il aura été essayé sur un Mac
       # (variable du dépôt JSG_PUBLIER_MAC = true pour l'inclure).
       - uses: softprops/action-gh-release@v3
+        if: steps.existe.outputs.oui != 'true'
         with:
           name: JSG Guitar ${{ github.ref_name }}
           draft: true
