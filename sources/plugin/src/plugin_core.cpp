@@ -77,6 +77,7 @@ Core::Core()
         changedByHost[(size_t) i].store (false);
     }
     slotTypes.fill (-1);
+    for (auto& a : pedalActivity) a.store (-1);
     tunerRing.assign (32768, 0.0f);
     engine.setDisposer (this);
     engine.prepare (48000.0, blockSize);
@@ -173,6 +174,7 @@ void Core::processBlock() noexcept
     p.eqOn = on (pEqOn);
     for (int b = 0; b < 5; ++b) p.eqDb[(size_t) b] = v (pEq1 + b);
     p.outputDb = v (pOutput);
+    p.hostTempo = hostTempo.load (std::memory_order_relaxed);
     auto& r = p.rack;
     r.gateOn = on (pGateOn);        r.gateThresholdDb = v (pGateThreshold);   r.gateDecayMs = v (pGateDecay);
     r.compOn = on (pCompOn);        r.compLevel = v (pCompLevel);             r.compAttackMs = v (pCompAttack);
@@ -199,6 +201,7 @@ void Core::processBlock() noexcept
     raise (meterOut, engine.outputPeak); engine.outputPeak = 0.0f;
     vuL.store (engine.vuLevel[0], std::memory_order_relaxed);
     vuR.store (engine.vuLevel[1], std::memory_order_relaxed);
+    for (int i = 0; i < numSlots; ++i) pedalActivity[(size_t) i].store (engine.slotActivity (i), std::memory_order_relaxed);
 
     if (tunerOn.load (std::memory_order_relaxed))
     {
@@ -232,6 +235,27 @@ void Core::runCommands() noexcept
         c = {};
     }
     numCommands = 0;
+
+    for (int s = 0; pendingDataMask != 0 && s < numSlots; ++s)
+        if ((pendingDataMask >> s) & 1u) engine.setSlotData (s, pendingData[(size_t) s]);
+    pendingDataMask = 0;
+}
+
+/** Arpèges d'une pédale ARPÈGE 2. Le dernier envoi remplace le précédent s'il n'a pas encore été pris. */
+void Core::setSlotData (int slot, const std::string& text)
+{
+    if (slot < 0 || slot >= numSlots) return;
+    const auto data = SlotData::fromText (text);
+    const std::lock_guard<std::mutex> lock (commandLock);
+    pendingData[(size_t) slot] = data;
+    pendingDataMask |= 1u << slot;
+}
+
+std::string Core::activityJson() const
+{
+    std::string s = "[";
+    for (int i = 0; i < numSlots; ++i) s += (i ? "," : "") + std::to_string (pedalActivity[(size_t) i].load (std::memory_order_relaxed));
+    return s + "]";
 }
 
 void Core::dispose (std::unique_ptr<Pedal> p) noexcept
@@ -335,6 +359,13 @@ std::string Core::impulseShapeJson()
     return o + "]";
 }
 
+std::string Core::slotTextsJson() const
+{
+    std::string s = "[";
+    for (int i = 0; i < numSlots; ++i) s += (i ? "," : "") + json::quote (slotTexts[(size_t) i]);
+    return s + "]";
+}
+
 //==============================================================================
 // Projet
 std::string Core::getState()
@@ -345,7 +376,7 @@ std::string Core::getState()
     const std::lock_guard<std::mutex> lock (stateLock);
     o << "],\"slots\":[";
     for (int s = 0; s < numSlots; ++s) o << (s ? "," : "") << slotTypes[(size_t) s];
-    o << "],\"channel\":" << inputChannel.load() << ",\"bypass\":" << (bypass.load() ? "true" : "false")
+    o << "],\"data\":" << slotTextsJson() << ",\"channel\":" << inputChannel.load() << ",\"bypass\":" << (bypass.load() ? "true" : "false")
       << ",\"preset\":" << json::quote (presetName)
       << ",\"irName\":" << json::quote (impulseName) << ",\"irFile\":\"" << toBase64 (impulseFile) << "\"}";
     return o.str();
@@ -367,6 +398,18 @@ bool Core::setState (const std::string& text)
         { const std::lock_guard<std::mutex> lock (stateLock); current = slotTypes[(size_t) s]; }
         if (type != current) setPedal (s, type);
     }
+    // Arpèges par note (projets d'avant ARPÈGE 2 : aucun)
+    const auto& texts = m["data"].items;
+    for (int s = 0; s < numSlots; ++s)
+    {
+        const std::string text = s < (int) texts.size() ? texts[(size_t) s].str() : std::string();
+        {
+            const std::lock_guard<std::mutex> lock (stateLock);
+            slotTexts[(size_t) s] = text;
+        }
+        setSlotData (s, text);
+    }
+
     inputChannel.store (jlimit (0, 2, m["channel"].integer()));
     bypass.store (m["bypass"].truthy());
 
@@ -408,7 +451,7 @@ std::string Core::stateMessage()
     const std::lock_guard<std::mutex> lock (stateLock);
     o << "],\"slots\":[";
     for (int s = 0; s < numSlots; ++s) o << (s ? "," : "") << slotTypes[(size_t) s];
-    o << "],\"channel\":" << inputChannel.load() << ",\"preset\":" << json::quote (presetName)
+    o << "],\"data\":" << slotTextsJson() << ",\"channel\":" << inputChannel.load() << ",\"preset\":" << json::quote (presetName)
       << ",\"irName\":" << json::quote (impulseName) << ",\"irShape\":" << (impulseSource.empty() ? std::string ("null") : impulseShapeJson())
       << ",\"sampleRate\":" << json::num (sampleRate, 0) << ",\"latency\":" << blockSize << "}";
     return o.str();
@@ -486,6 +529,19 @@ void Core::onText (int client, const std::string& text)
         setPedal (m["slot"].integer (-1), m["type"].integer (-1));
         if (onStateChanged) onStateChanged();
     }
+    else if (t == "pedData")
+    {
+        const int slot = m["slot"].integer (-1);
+        if (slot < 0 || slot >= numSlots) return;
+        bool changed;
+        {
+            const std::lock_guard<std::mutex> lock (stateLock);
+            changed = slotTexts[(size_t) slot] != m["v"].str();
+            slotTexts[(size_t) slot] = m["v"].str();
+        }
+        setSlotData (slot, m["v"].str());
+        if (changed && onStateChanged) onStateChanged();
+    }
     else if (t == "chan")
     {
         inputChannel.store (jlimit (0, 2, m["channel"].integer()));
@@ -514,6 +570,23 @@ void Core::onText (int client, const std::string& text)
     }
     else if (t == "getState") server->sendText (client, stateMessage());
     else if (t == "irName")   pendingIrName = m["name"].str();
+    else if (t == "presetList")
+    {
+        if (presets != nullptr) server->sendText (client, presets->listMessage());
+    }
+    else if (t == "presetSave")
+    {
+        std::string error;
+        const bool ok = presets != nullptr && presets->save (m["name"].str(), m["xml"].str(), error);
+        server->sendText (client, "{\"t\":\"presetSaved\",\"ok\":" + std::string (ok ? "true" : "false") + ",\"name\":" + json::quote (m["name"].str())
+                                      + ",\"error\":" + json::quote (error) + "}");
+    }
+    else if (t == "presetDelete")     { if (presets != nullptr) presets->remove (m["name"].str()); }
+    else if (t == "presetRecovered")  { if (presets != nullptr) presets->markRecovered(); }
+    else if (t == "presetOpenFolder")
+    {
+        if (presets != nullptr && revealFolder) { std::error_code ec; std::filesystem::create_directories (presets->getFolder(), ec); revealFolder (presets->getFolder()); }
+    }
 }
 
 void Core::onBinary (int client, const std::vector<uint8_t>& data)
@@ -571,7 +644,7 @@ void Core::tick()
         std::ostringstream o;
         o << "{\"t\":\"m\",\"inPeak\":" << json::num (meterIn.exchange (0.0f), 5) << ",\"outPeak\":" << json::num (meterOut.exchange (0.0f), 5)
           << ",\"vuL\":" << json::num (vuL.load(), 5) << ",\"vuR\":" << json::num (vuR.load(), 5)
-          << ",\"pos\":0,\"playing\":false,\"ended\":false,\"rec\":-1}";
+          << ",\"pos\":0,\"playing\":false,\"ended\":false,\"rec\":-1,\"arp\":" << activityJson() << "}";
         server->broadcastText (o.str());
     }
 }

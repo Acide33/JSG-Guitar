@@ -18,7 +18,7 @@ if (APPLE)
     set (CMAKE_OSX_DEPLOYMENT_TARGET "12.0" CACHE STRING "Version minimale de macOS")
 endif ()
 
-project (JSGGuitar VERSION 0.1.0 LANGUAGES CXX)
+project (JSGGuitar VERSION 0.2.0 LANGUAGES CXX)
 
 set (CMAKE_CXX_STANDARD 20)
 set (CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -27,7 +27,7 @@ set (CMAKE_CXX_STANDARD_REQUIRED ON)
 set (JSG_UI_DIR "${CMAKE_CURRENT_SOURCE_DIR}/../ui" CACHE PATH "Dossier de l'interface (index.html, js, css, img)")
 
 # Partie commune : moteur, serveur local, lecteur, enregistreur, décodage
-set (JSG_COMMON src/host.cpp src/server.cpp src/decode.cpp src/mp3_encoder.cpp)
+set (JSG_COMMON src/host.cpp src/server.cpp src/decode.cpp src/mp3_encoder.cpp src/preset_store.cpp)
 
 if (EXISTS "${JSG_UI_DIR}/index.html")
     set (JSG_HAS_UI ON)
@@ -40,7 +40,7 @@ if (WIN32)
     enable_language (RC)
     set (CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>")   # pas de redistribuable Visual C++ à installer
 
-    add_executable (JSGGuitar WIN32 src/main_win.cpp src/wasapi.cpp src/webview_window.cpp ${JSG_COMMON} res/jsg.rc)
+    add_executable (JSGGuitar WIN32 src/main_win.cpp src/wasapi.cpp src/asio.cpp src/webview_window.cpp ${JSG_COMMON} res/jsg.rc)
     set_target_properties (JSGGuitar PROPERTIES OUTPUT_NAME "JSG Guitar")
     target_include_directories (JSGGuitar PRIVATE src moteur third_party third_party/webview2)
     if (NOT MSVC)

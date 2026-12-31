@@ -34,11 +34,13 @@ Si JSG Guitar vous plaît, le meilleur moyen de nous remercier est d'**écouter 
 ## Fonctionnalités
 
 - Simulation d'ampli **guitare** et **basse** (choix au démarrage), avec baffles, micros et pièces
-- Pédales intégrées, égaliseur, réverbération, chargement de réponses impulsionnelles (IR)
+- **16 pédales** intégrées, dont six créations JSG avec leur fenêtre de réglage : ARPÈGE, ARPÈGE 2, WAH AUTO, KARAMEL, ORBITE et GRAVITÉ
+- Égaliseur, réverbération, chargement de réponses impulsionnelles (IR)
+- 29 presets d'usine ; les vôtres sont des fichiers dans `Documents\JSG Guitar\Presets`, partagés entre le logiciel et le plug-in
 - Accordeur
 - Lecteur de playbacks avec réglage de la **vitesse** et de la **tonalité** (en demi-tons)
 - Enregistrement **REC** en WAV 24 bits ou MP3 320 / 192 kbit/s
-- Son en **WASAPI** avec mode exclusif pour une latence minimale, choix du tampon et de la fréquence
+- Son en **ASIO** (pilote de votre carte son) ou en **WASAPI** avec mode exclusif, choix du tampon et de la fréquence
 - Mesure de la **latence réelle** (avec un câble jack en boucle)
 - **Plug-in VST3** pour votre logiciel musical (Reaper, Cubase, Studio One, FL Studio, Ableton Live, Bitwig…) : même son et même interface, 129 réglages automatisables, tout est enregistré dans le projet
 
@@ -90,7 +92,8 @@ Le plug-in télécharge le kit VST3 de Steinberg (licence MIT) au premier passag
 
 **Compilation automatique** : à chaque envoi sur GitHub, le fichier [.github/workflows/compilation.yml](.github/workflows/compilation.yml)
 fait compiler la version Mac (`.dmg`) et la version Windows (installateur) par GitHub, gratuitement. Les fichiers sont dans
-l'onglet **Actions**. Une étiquette `v0.1.0`, `v0.2.0`… les publie en plus dans une **Release**.
+l'onglet **Actions**. Une étiquette `v0.2.0`, `v0.3.0`… prépare en plus un brouillon de **Release**, publié une fois l'installateur signé
+(voir [CODE_SIGNING.md](CODE_SIGNING.md)).
 
 Ou à la main, pour le logiciel :
 
@@ -109,7 +112,7 @@ Compilation croisée depuis Linux ou macOS avec zig 0.13 : `sources/build_zig.sh
 | Dossier | Contenu |
 |---|---|
 | `sources/moteur` | Moteur audio C++ (ampli, pédales, DSP), commun au logiciel, au plug-in et à la version navigateur |
-| `sources/src` | Programme : serveur local, lecteur, enregistreur, décodage (communs) ; Windows : WASAPI, fenêtre WebView2 ; Mac : Core Audio (`coreaudio.mm`), fenêtre WKWebView (`main_mac.mm`) |
+| `sources/src` | Programme : serveur local, lecteur, enregistreur, décodage, presets (communs) ; Windows : WASAPI, ASIO, fenêtre WebView2 ; Mac : Core Audio (`coreaudio.mm`), fenêtre WKWebView (`main_mac.mm`) |
 | `sources/plugin` | Plug-in VST3 : paramètres, état du projet, fenêtre, tests |
 | `sources/third_party` | dr_wav / dr_mp3 / dr_flac, WebView2 (Microsoft) |
 | `installateur` | Installateur Windows (Inno Setup), image disque Mac (`creer_dmg_mac.sh`) |
@@ -130,8 +133,8 @@ En bref : vous pouvez utiliser, étudier, modifier et redistribuer le **code** (
 
 ## Code signing policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org) (demande en cours).
-Rôles de l'équipe, fichiers signés et politique de confidentialité : **[CODE_SIGNING.md](CODE_SIGNING.md)**.
+À partir de la version 0.2.0, les fichiers Windows publiés sont signés par l'auteur avec un certificat **Certum Open Source Code Signing**.
+Fichiers signés, méthode et politique de confidentialité : **[CODE_SIGNING.md](CODE_SIGNING.md)**.
 
 **Confidentialité** : JSG Guitar ne transmet aucune information sur Internet (pas de compte, pas de statistiques, pas de mise à jour automatique).
 
@@ -145,9 +148,9 @@ Les corrections et idées sont les bienvenues : voir [CONTRIBUTING.md](CONTRIBUT
 
 **JSG Guitar** is a free and open-source guitar & bass amp simulator for Windows and macOS (standalone app; VST3 plug-in on Windows), made by Jérôme Soler, guitarist and singer of the French pop rock band **Jérôme Soler Group (JSG)**. The band also shares 8 JSG backing tracks without guitar as a separate free pack (**CC BY-NC 4.0**), so you can play along — download it from [jeromesolergroup.com](http://jeromesolergroup.com) and copy its `playbacks` folder into JSG Guitar's `ui` folder.
 
-- Guitar and bass amp simulation, built-in pedals, EQ, reverb, IR loader, tuner
+- Guitar and bass amp simulation, 16 built-in pedals (six JSG originals), EQ, reverb, IR loader, tuner
 - Backing track player with tempo and pitch shifting, WAV / MP3 recording
-- Low-latency WASAPI exclusive mode, real latency measurement
+- Low-latency ASIO or WASAPI exclusive mode, real latency measurement
 
 **Install:** download `JSG Guitar Setup.exe` (Windows) or `JSG Guitar.dmg` (macOS 12+, Apple Silicon and Intel) from the Releases page.
 

@@ -18,7 +18,11 @@ int main (int argc, char** argv)
     const std::filesystem::path work = argv[2];
 
     auto backend = jsg::createAudioBackend();
-    jsg::Host host ({ argv[1], work / "Enregistrements", work / "audio.ini", work / "journal.txt" }, *backend);
+    jsg::Host::Paths paths { argv[1], work / "Enregistrements", work / "audio.ini", work / "journal.txt" };
+    paths.presets = work / "Presets";
+    paths.presetsMarker = work / "presets-recuperes.txt";
+    paths.oldProfiles = { work / "Interface" };
+    jsg::Host host (paths, *backend);
 
     jsg::Server server;
     server.setRoot (argv[1]);

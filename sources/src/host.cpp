@@ -61,6 +61,8 @@ Host::Host (Paths p, AudioBackend& b) : paths (std::move (p)), backend (b)
         for (int k = 1; k < paramsPerSlot; ++k) values[(size_t) (numFixedParams + slot * paramsPerSlot + k)].store (0.5f);
     }
     slotTypes.fill (-1);
+    for (auto& a : pedalActivity) a.store (-1);
+    if (! paths.presets.empty()) presets = std::make_unique<PresetStore> (paths.presets, paths.presetsMarker, paths.oldProfiles);
     tunerRing.assign (32768, 0.0f);
     engine.setDisposer (this);
     loadConfig();
@@ -86,9 +88,24 @@ void Host::log (const std::string& line)
 
 //==============================================================================
 // Son
+void Host::logAudioReport()
+{
+    if (! info.running || ! backend.isRunning()) return;
+    if (info.asio)
+    {
+        log ("Bilan du son : tampon " + std::to_string (info.blockSize) + ", " + backend.diagnostics());
+        return;
+    }
+    log ("Bilan du son : bloc " + std::to_string (info.blockSize) + ", paquets d'entrée jusqu'à "
+         + std::to_string (backend.inputPacketFrames()) + " échantillons, l'entrée a pris du retard "
+         + std::to_string (backend.glitchCount()) + " fois"
+         + (backend.diagnostics().empty() ? std::string() : " ; " + backend.diagnostics()));
+}
+
 void Host::startAudio()
 {
     const std::lock_guard<std::mutex> lock (audioLock);
+    logAudioReport();
     backend.stop();
     info = {};
     audioError.clear();
@@ -99,7 +116,7 @@ void Host::startAudio()
     std::string error;
     bool ok = backend.start (config, prep, proc, info, error);
 
-    if (! ok && config.exclusive)
+    if (! ok && config.exclusive && ! config.asio)
     {
         log ("Mode exclusif impossible : " + error + " -> mode partagé");
         AudioConfig shared = config;
@@ -118,7 +135,7 @@ void Host::startAudio()
     else
     {
         log ("Son : " + info.inputName + " -> " + info.outputName + ", " + std::to_string (info.sampleRate) + " Hz, bloc "
-             + std::to_string (info.blockSize) + (info.exclusive ? ", exclusif, " : ", partagé, ") + info.format
+             + std::to_string (info.blockSize) + (info.asio ? ", " : info.exclusive ? ", exclusif, " : ", partagé, ") + info.format
              + ", latence " + json::num (info.inputLatencyMs, 1) + " + " + json::num (info.outputLatencyMs, 1) + " ms");
         rebuildImpulse();
     }
@@ -127,6 +144,7 @@ void Host::startAudio()
 void Host::stopAudio()
 {
     const std::lock_guard<std::mutex> lock (audioLock);
+    logAudioReport();
     backend.stop();
     info.running = false;
 }
@@ -243,6 +261,27 @@ void Host::runCommands() noexcept
         c = {};
     }
     numCommands = 0;
+
+    for (int s = 0; pendingDataMask != 0 && s < numSlots; ++s)
+        if ((pendingDataMask >> s) & 1u) engine.setSlotData (s, pendingData[(size_t) s]);
+    pendingDataMask = 0;
+}
+
+/** Arpèges d'une pédale ARPÈGE 2. Le dernier envoi remplace le précédent s'il n'a pas encore été pris. */
+void Host::setSlotData (int slot, const std::string& text)
+{
+    if (slot < 0 || slot >= numSlots) return;
+    const auto data = SlotData::fromText (text);
+    const std::lock_guard<std::mutex> lock (commandLock);
+    pendingData[(size_t) slot] = data;
+    pendingDataMask |= 1u << slot;
+}
+
+std::string Host::activityJson() const
+{
+    std::string s = "[";
+    for (int i = 0; i < numSlots; ++i) s += (i ? "," : "") + std::to_string (pedalActivity[(size_t) i].load (std::memory_order_relaxed));
+    return s + "]";
 }
 
 void Host::dispose (std::unique_ptr<Pedal> p) noexcept
@@ -379,6 +418,7 @@ void Host::process (const float* const* input, int inputChannels, float* const* 
     raise (meterOut, engine.outputPeak); engine.outputPeak = 0.0f;
     vuL.store (engine.vuLevel[0], std::memory_order_relaxed);
     vuR.store (engine.vuLevel[1], std::memory_order_relaxed);
+    for (int i = 0; i < numSlots; ++i) pedalActivity[(size_t) i].store (engine.slotActivity (i), std::memory_order_relaxed);
 
     if (tunerOn.load (std::memory_order_relaxed))
     {
@@ -407,17 +447,18 @@ std::string Host::statusJson() const
     std::ostringstream o;
     o << "{\"t\":\"status\",\"running\":" << (info.running ? "true" : "false")
       << ",\"sampleRate\":" << info.sampleRate << ",\"blockSize\":" << info.blockSize
-      << ",\"exclusive\":" << (info.exclusive ? "true" : "false")
+      << ",\"exclusive\":" << (info.exclusive ? "true" : "false") << ",\"asio\":" << (info.asio ? "true" : "false")
       << ",\"inputLatencyMs\":" << json::num (info.inputLatencyMs, 2) << ",\"outputLatencyMs\":" << json::num (info.outputLatencyMs, 2)
       << ",\"inputChannels\":" << info.inputChannels << ",\"outputChannels\":" << info.outputChannels
       << ",\"inputName\":" << json::quote (info.inputName) << ",\"outputName\":" << json::quote (info.outputName)
       << ",\"format\":" << json::quote (info.format) << ",\"note\":" << json::quote (info.note)
       << ",\"error\":" << json::quote (audioError)
       << ",\"engineLatency\":" << engine.getLatencySamples()
-      << ",\"inputQueueMs\":" << json::num (backend.inputQueueMs(), 2) << ",\"glitches\":" << backend.glitchCount()
+      << ",\"inputQueueMs\":" << json::num (backend.inputQueueMs(), 2) << ",\"glitches\":" << backend.glitchCount() << ",\"inputPacket\":" << backend.inputPacketFrames()
       << ",\"config\":{\"inputId\":" << json::quote (config.inputId) << ",\"outputId\":" << json::quote (config.outputId)
       << ",\"exclusive\":" << (config.exclusive ? "true" : "false") << ",\"bufferFrames\":" << config.bufferFrames
-      << ",\"sampleRate\":" << config.sampleRate << ",\"inputChannel\":" << inputChannel.load() << "}"
+      << ",\"sampleRate\":" << config.sampleRate << ",\"inputChannel\":" << inputChannel.load()
+      << ",\"asio\":" << (config.asio ? "true" : "false") << ",\"asioDriver\":" << json::quote (config.asioDriver) << "}"
       << ",\"recordings\":" << json::quote (toUtf8 (paths.recordings)) << "}";
     return o.str();
 }
@@ -439,7 +480,8 @@ void Host::sendDevices (int client)
                + ",\"default\":" + (devices[i].isDefault ? "true" : "false") + "}";
         return s + "]";
     };
-    server->sendText (client, "{\"t\":\"devices\",\"inputs\":" + list (backend.inputs()) + ",\"outputs\":" + list (backend.outputs()) + "}");
+    server->sendText (client, "{\"t\":\"devices\",\"inputs\":" + list (backend.inputs()) + ",\"outputs\":" + list (backend.outputs())
+                              + ",\"asio\":" + list (backend.asioDrivers()) + "}");
 }
 
 void Host::onText (int client, const std::string& text)
@@ -470,6 +512,7 @@ void Host::onText (int client, const std::string& text)
         c.newPedal = engine.makePedal (type).release();
         post (c);
     }
+    else if (t == "pedData")   setSlotData (m["slot"].integer (-1), m["v"].str());
     else if (t == "chan")      inputChannel.store (jlimit (0, 2, m["channel"].integer()));
     else if (t == "tuner")     { tunerRead.store (tunerWrite.load()); tunerOn.store (m["on"].truthy()); }
     else if (t == "hello")     sendStatus (client);
@@ -489,10 +532,17 @@ void Host::onText (int client, const std::string& text)
         config.exclusive = c["exclusive"].truthy();
         config.bufferFrames = jlimit (16, 1024, c["bufferFrames"].integer (128));
         config.sampleRate = c["sampleRate"].integer (48000);
+        config.asio = c["asio"].truthy();
+        config.asioDriver = c["asioDriver"].str();
         if (c.has ("inputChannel")) inputChannel.store (jlimit (0, 2, c["inputChannel"].integer()));
         saveConfig();
         startAudio();
         sendStatus (-1);
+    }
+    else if (t == "asioPanel")
+    {
+        std::string error;
+        if (! backend.showDriverPanel (error)) { audioError = error; sendStatus (client); }
     }
     else if (t == "release")   { stopAudio(); audioError = "Carte son libérée pour les autres logiciels."; sendStatus (-1); }
     else if (t == "resume")    { startAudio(); sendStatus (-1); }
@@ -570,6 +620,31 @@ void Host::onText (int client, const std::string& text)
         if (! file.empty()) lastTake = file;
         server->sendText (client, "{\"t\":\"recDone\",\"ok\":" + std::string (file.empty() ? "false" : "true")
                                       + ",\"name\":" + json::quote (toUtf8 (file.filename())) + ",\"path\":" + json::quote (toUtf8 (file)) + "}");
+    }
+    // Presets de l'utilisateur en fichiers (Documents\JSG Guitar\Presets)
+    else if (t == "presetList")
+    {
+        if (presets != nullptr) server->sendText (client, presets->listMessage());
+    }
+    else if (t == "presetSave")
+    {
+        std::string error;
+        const bool ok = presets != nullptr && presets->save (m["name"].str(), m["xml"].str(), error);
+        if (! ok) log ("Preset non enregistré : " + m["name"].str() + " (" + error + ")");
+        server->sendText (client, "{\"t\":\"presetSaved\",\"ok\":" + std::string (ok ? "true" : "false") + ",\"name\":" + json::quote (m["name"].str())
+                                      + ",\"error\":" + json::quote (error) + "}");
+    }
+    else if (t == "presetDelete")
+    {
+        if (presets != nullptr) presets->remove (m["name"].str());
+    }
+    else if (t == "presetRecovered")
+    {
+        if (presets != nullptr) { presets->markRecovered(); log ("Anciens presets récupérés en fichiers"); }
+    }
+    else if (t == "presetOpenFolder")
+    {
+        if (presets != nullptr && revealFolder) { std::error_code ec; std::filesystem::create_directories (presets->getFolder(), ec); revealFolder (presets->getFolder()); }
     }
     else if (t == "openFolder")
     {
@@ -693,6 +768,14 @@ void Host::finishConversion()
 void Host::tick()
 {
     collectGarbage();
+
+    // Le pilote ASIO demande un redémarrage (tampon ou fréquence changés dans son panneau)
+    if (backend.restartRequested())
+    {
+        log ("Le pilote ASIO a changé de réglage : redémarrage du son");
+        startAudio();
+        sendStatus (-1);
+    }
     finishConversion();
     if (probeFinished.exchange (false, std::memory_order_acquire)) sendProbeResult();
 
@@ -745,7 +828,7 @@ void Host::tick()
           << ",\"vuL\":" << json::num (vuL.load(), 5) << ",\"vuR\":" << json::num (vuR.load(), 5)
           << ",\"pos\":" << json::num (player.getPosition(), 3) << ",\"playing\":" << (player.isPlaying() ? "true" : "false")
           << ",\"ended\":" << (ended ? "true" : "false")
-          << ",\"rec\":" << (recorder.isRecording() ? json::num (recorder.seconds(), 1) : std::string ("-1")) << "}";
+          << ",\"rec\":" << (recorder.isRecording() ? json::num (recorder.seconds(), 1) : std::string ("-1")) << ",\"arp\":" << activityJson() << "}";
         server->broadcastText (o.str());
     }
 }
@@ -759,7 +842,8 @@ void Host::saveConfig()
     std::filesystem::create_directories (paths.settings.parent_path(), ec);
     std::ofstream f (paths.settings, std::ios::trunc);
     f << "input=" << config.inputId << "\noutput=" << config.outputId << "\nexclusive=" << (config.exclusive ? 1 : 0)
-      << "\nbuffer=" << config.bufferFrames << "\nrate=" << config.sampleRate << "\nchannel=" << inputChannel.load() << "\n";
+      << "\nbuffer=" << config.bufferFrames << "\nrate=" << config.sampleRate << "\nchannel=" << inputChannel.load()
+      << "\nasio=" << (config.asio ? 1 : 0) << "\nasioDriver=" << config.asioDriver << "\n";
 }
 
 void Host::loadConfig()
@@ -777,6 +861,8 @@ void Host::loadConfig()
         else if (key == "exclusive") config.exclusive = value == "1";
         else if (key == "buffer")    config.bufferFrames = jlimit (16, 1024, std::atoi (value.c_str()));
         else if (key == "rate")      config.sampleRate = std::atoi (value.c_str());
+        else if (key == "asio")      config.asio = value == "1";
+        else if (key == "asioDriver") config.asioDriver = value;
         else if (key == "channel")   inputChannel.store (jlimit (0, 2, std::atoi (value.c_str())));
     }
 }

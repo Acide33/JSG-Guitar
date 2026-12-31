@@ -55,6 +55,11 @@ Texte complet : [sources/third_party/webview2/LICENSE.txt](sources/third_party/w
 - **Vitesse et tonalité du lecteur** : vocodeur de phase, porté depuis la version JUCE de JSG Guitar
   (code de Jérôme Soler) et réécrit sans JUCE.
 
+## Pilotes ASIO
+
+L'accès aux pilotes ASIO (`sources/src/asio.cpp`) a été écrit pour JSG Guitar à partir de la description publique
+d'ASIO, sans code du kit Steinberg. ASIO est une marque de Steinberg Media Technologies GmbH.
+
 ## Fournis par macOS (non distribués)
 
 - Son : Core Audio. Accès à l'entrée : AVFoundation.

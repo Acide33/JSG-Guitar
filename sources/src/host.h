@@ -18,6 +18,7 @@
 #include "engine.h"
 #include "json.h"
 #include "mp3_encoder.h"
+#include "preset_store.h"
 #include "player.h"
 #include "recorder.h"
 #include "server.h"
@@ -26,7 +27,9 @@
 #include <atomic>
 #include <filesystem>
 #include <mutex>
+#include <memory>
 #include <thread>
+#include <vector>
 
 namespace jsg
 {
@@ -40,6 +43,9 @@ public:
         std::filesystem::path recordings;    // dossier des enregistrements (REC)
         std::filesystem::path settings;      // fichier des réglages audio
         std::filesystem::path log;           // journal (diagnostic)
+        std::filesystem::path presets {};    // presets de l'utilisateur (un fichier .jsgpreset chacun)
+        std::filesystem::path presetsMarker {};                   // note que les anciens presets sont récupérés
+        std::vector<std::filesystem::path> oldProfiles {};        // anciens profils de fenêtre où les chercher
     };
 
     Host (Paths paths, AudioBackend& backend);
@@ -51,6 +57,7 @@ public:
     /** Démarre le son avec les réglages enregistrés (exclusif, sinon partagé). */
     void startAudio();
     void stopAudio();
+    void logAudioReport();
 
     /** Ouvre un dossier dans l'Explorateur (fourni par le programme Windows). */
     std::function<void (const std::filesystem::path&)> revealFolder;
@@ -81,6 +88,8 @@ private:
 
     void post (const Command&);
     void runCommands() noexcept;
+    void setSlotData (int slot, const std::string& text);
+    std::string activityJson() const;
 
     //==========================================================================
     // Fil du serveur
@@ -105,6 +114,7 @@ private:
 
     AmpEngine engine;
     Player player;
+    std::unique_ptr<PresetStore> presets;
 
     // Lecteur : volume de la guitare (avant le mélange avec le morceau) et volume général (l'ensemble)
     std::atomic<float> guitarVolume { 1.0f }, masterVolume { 1.0f };
@@ -125,6 +135,11 @@ private:
     std::mutex commandLock;
     std::array<Command, 128> commands;
     int numCommands = 0;
+
+    // Réglages supplémentaires des pédales (ARPÈGE 2) : une boîte aux lettres par emplacement, sous commandLock
+    std::array<SlotData, numSlots> pendingData;
+    uint32_t pendingDataMask = 0;
+    std::array<std::atomic<int>, numSlots> pedalActivity;   // ce que joue chaque pédale (-1 : rien)
 
     // Objets à détruire, rendus par le fil audio (file sans verrou, un écrivain, un lecteur)
     struct Trash { Pedal* pedal = nullptr; Convolution* impulse = nullptr; };

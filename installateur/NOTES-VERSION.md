@@ -1,26 +1,32 @@
-**JSG Guitar** — simulateur d'ampli guitare et basse, gratuit et libre (GPL v3), créé par le guitariste du
+**JSG Guitar 0.2.0** — simulateur d'ampli guitare et basse, gratuit et libre (GPL v3), créé par le guitariste du
 [Jérôme Soler Group](https://jeromesolergroup.com).
+
+### Nouveau depuis la 0.1.0
+- **Pilotes ASIO** : choisissez celui de votre carte son dans TOOLS > RÉGLAGES AUDIO. Sur une Roland Quad-Capture,
+  la latence annoncée est descendue à 7,6 ms (tampon 64).
+- **Six pédales originales**, chacune avec sa fenêtre de réglage :
+  - **ARPÈGE** : une note déroule un accord entier ;
+  - **ARPÈGE 2** : un arpège différent pour chacune des 12 notes, 5 sons ;
+  - **WAH AUTO** : elle s'ouvre selon la force du jeu, et se verrouille ;
+  - **KARAMEL** : distorsion dont le grain évolue, égaliseur 5 bandes et BOOST ;
+  - **ORBITE** : la guitare en fragments, entre quatre mondes, avec GEL ;
+  - **GRAVITÉ** : octaver polyphonique, avec SAUT.
+- **14 presets** de plus (29 au total).
+- **Vos presets sont des fichiers** dans `Documents\JSG Guitar\Presets`, partagés entre le logiciel et le plug-in.
+  Ceux de la 0.1.0 sont récupérés au premier lancement.
+- **Mode exclusif de Windows** : corrige le « son de l'espace » de certaines cartes avec un petit tampon.
+- **Fichiers signés** : éditeur « Open Source Developer JEROME SOLER ».
 
 ### Télécharger
 - **Windows 10 / 11 (64 bits)** : `JSG.Guitar.Setup.exe` ci-dessous. Il installe au choix le logiciel et le plug-in VST3.
 - **Mac** : en préparation (pas encore essayé sur un vrai Mac).
-- **Playbacks JSG** (8 morceaux du groupe sans la guitare, CC BY-NC 4.0) : pack gratuit sur [jeromesolergroup.com](https://jeromesolergroup.com),
-  à copier dans `Musique\JSG Guitar\Playbacks`.
-
-### Ce que fait JSG Guitar
-- Ampli **guitare** et **basse**, baffles, micros, pièces, réponses impulsionnelles (IR), égaliseur, réverbération
-- **16 emplacements de pédales**, rack d'effets, accordeur, presets
-- **Lecteur** de playbacks avec réglage de la vitesse et de la tonalité, enregistrement **WAV / MP3**
-- Son à faible latence (WASAPI, mode exclusif), mesure de la latence réelle
-- **Plug-in VST3** pour Reaper, Cubase, Studio One, FL Studio, Ableton Live… (129 réglages automatisables)
+- **Playbacks JSG** (8 morceaux du groupe sans la guitare, CC BY-NC 4.0) : pack séparé, à copier dans
+  `Musique\JSG Guitar\Playbacks`.
 
 JSG Guitar ne transmet aucune information sur Internet.
 
-### Code signing
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
-(demande en cours). Politique de signature et de confidentialité :
-[CODE_SIGNING.md](https://github.com/Acide33/JSG-Guitar/blob/main/CODE_SIGNING.md).
-
-### Version de test (préversion)
-Si Windows affiche « Windows a protégé votre ordinateur » : *Informations complémentaires* > *Exécuter quand même*
-(la signature du logiciel est en cours de demande). Problème ou idée : [Issues](https://github.com/Acide33/JSG-Guitar/issues).
+### Bon à savoir
+Les six nouvelles pédales ont surtout été vérifiées avec des cordes simulées : vos retours avec une vraie guitare sont
+les bienvenus dans les [Issues](https://github.com/Acide33/JSG-Guitar/issues). Windows peut encore afficher un
+avertissement au début, le temps que le fichier soit connu :
+*Informations complémentaires* > *Exécuter quand même*.

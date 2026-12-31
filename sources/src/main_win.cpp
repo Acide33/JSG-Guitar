@@ -11,8 +11,8 @@
     Quand la fenêtre se ferme, le programme s'arrête.
 
     Fichiers de l'utilisateur : %LOCALAPPDATA%\JSG Guitar (réglages audio, journal, profil de la
-    fenêtre) ; enregistrements : Musique\JSG Guitar ; playbacks JSG : dossier ui\playbacks ou
-    Musique\JSG Guitar\Playbacks.
+    fenêtre) ; enregistrements : Musique\JSG Guitar ; presets : Documents\JSG Guitar\Presets ;
+    playbacks JSG : dossier ui\playbacks ou Musique\JSG Guitar\Playbacks.
     Variable d'environnement JSG_DEVTOOLS=1 : outils de développement dans la fenêtre (F12).
 */
 #ifndef NOMINMAX
@@ -111,6 +111,33 @@ namespace
         return pi.hProcess;
     }
 
+    /** Vrai si le serveur local d'une copie déjà lancée répond sur ce port (connexion en moins d'1 s). */
+    bool serverAnswers (int port)
+    {
+        WSADATA wsa;
+        if (WSAStartup (MAKEWORD (2, 2), &wsa) != 0) return true;
+        bool ok = false;
+        SOCKET sock = socket (AF_INET, SOCK_STREAM, IPPROTO_TCP);
+        if (sock != INVALID_SOCKET)
+        {
+            u_long nonBlocking = 1;
+            ioctlsocket (sock, FIONBIO, &nonBlocking);
+            sockaddr_in addr {};
+            addr.sin_family = AF_INET;
+            addr.sin_port = htons ((u_short) port);
+            addr.sin_addr.s_addr = htonl (INADDR_LOOPBACK);
+            connect (sock, (sockaddr*) &addr, sizeof (addr));
+            fd_set writable, failed;
+            FD_ZERO (&writable); FD_SET (sock, &writable);
+            FD_ZERO (&failed);   FD_SET (sock, &failed);
+            timeval wait { 1, 0 };
+            if (select (0, nullptr, &writable, &failed, &wait) > 0 && FD_ISSET (sock, &writable)) ok = true;
+            closesocket (sock);
+        }
+        WSACleanup();
+        return ok;
+    }
+
     void message (const std::wstring& text)
     {
         MessageBoxW (nullptr, text.c_str(), L"JSG Guitar", MB_OK | MB_ICONWARNING);
@@ -164,7 +191,11 @@ namespace
             CoInitializeEx (nullptr, COINIT_MULTITHREADED);
             {
                 auto backend = jsg::createAudioBackend();
-                jsg::Host h ({ ui, knownFolder (FOLDERID_Music) / L"JSG Guitar", data / L"audio.ini", data / L"journal.txt" }, *backend);
+                jsg::Host::Paths paths { ui, knownFolder (FOLDERID_Music) / L"JSG Guitar", data / L"audio.ini", data / L"journal.txt" };
+                paths.presets = knownFolder (FOLDERID_Documents) / L"JSG Guitar" / L"Presets";
+                paths.presetsMarker = data / L"presets-recuperes.txt";
+                paths.oldProfiles = { data / L"Interface" };   // ancienne fenêtre Edge
+                jsg::Host h (paths, *backend);
                 h.revealFolder = reveal;
 
                 jsg::Server s;
@@ -251,7 +282,12 @@ int WINAPI wWinMain (HINSTANCE instance, HINSTANCE, PWSTR, int)
         {
             int port = 47811;
             std::ifstream (data / L"port.txt") >> port;
-            openBrowserWindow (L"http://127.0.0.1:" + std::to_wstring (port) + L"/?app=1", data / L"Interface");
+            if (serverAnswers (port))
+                openBrowserWindow (L"http://127.0.0.1:" + std::to_wstring (port) + L"/?app=1", data / L"Interface");
+            else
+                message (L"Une ancienne copie de JSG Guitar est encore ouverte mais ne répond plus.\n\n"
+                         L"Ouvrez le Gestionnaire des tâches (Ctrl + Maj + Échap), faites « Fin de tâche » sur "
+                         L"JSG Guitar, puis relancez le programme.");
         }
         return 0;
     }

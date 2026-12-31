@@ -18,6 +18,7 @@
 #include "engine.h"
 #include "params.h"
 #include "server.h"
+#include "preset_store.h"
 
 #include <array>
 #include <atomic>
@@ -46,6 +47,8 @@ public:
     void process (const float* const* inputs, int numInputs, float* const* outputs, int numOutputs, int n) noexcept;
     void setBypass (bool b) noexcept { bypass.store (b, std::memory_order_relaxed); }
     bool isBypassed() const noexcept { return bypass.load (std::memory_order_relaxed); }
+    /** Tempo du projet, en BPM (0 : inconnu) : pour l'arpégiateur en mode SYNC. */
+    void setHostTempo (double bpm) noexcept { hostTempo.store (bpm, std::memory_order_relaxed); }
     int  latencySamples() const noexcept { return blockSize; }
 
     //==========================================================================
@@ -71,6 +74,10 @@ public:
     std::string interfaceUrl();
     void setInterfaceFolder (const std::filesystem::path& folder) { uiFolder = folder; }
 
+    /** Presets de l'utilisateur en fichiers (même dossier que la version PC). */
+    void setPresetStore (std::unique_ptr<PresetStore> store) { presets = std::move (store); }
+    std::function<void (const std::filesystem::path&)> revealFolder;
+
 private:
     void processBlock() noexcept;
     void dispose (std::unique_ptr<Pedal>) noexcept override;
@@ -85,6 +92,8 @@ private:
     };
     void post (const Command&);
     void runCommands() noexcept;
+    void setSlotData (int slot, const std::string& text);
+    std::string activityJson() const;
     void collectGarbage();
 
     void setPedal (int slot, int type);
@@ -106,12 +115,15 @@ private:
     std::array<std::atomic<bool>, numParams> changedByHost;   // à montrer dans l'interface
     std::atomic<bool> anyChangedByHost { false }, stateReloaded { false };
     std::atomic<int> inputChannel { 0 };
+    std::atomic<double> hostTempo { 0.0 };
     std::atomic<bool> bypass { false }, tunerOn { false };
     std::atomic<float> meterIn { 0.0f }, meterOut { 0.0f }, vuL { 0.0f }, vuR { 0.0f };
 
     // État hors réglages (fils de l'interface et du serveur)
     std::mutex stateLock;
     std::array<int, numSlots> slotTypes;
+    std::array<std::string, numSlots> slotTexts;   // arpèges d'ARPÈGE 2, tels que l'interface les écrit
+    std::string slotTextsJson() const;             // stateLock déjà pris
     std::string presetName;
     std::vector<uint8_t> impulseFile;          // le fichier tel quel (sauvé dans le projet)
     std::string impulseName;
@@ -122,6 +134,11 @@ private:
     std::mutex commandLock;
     std::array<Command, 128> commands;
     int numCommands = 0;
+
+    // Réglages supplémentaires des pédales (ARPÈGE 2) : une boîte aux lettres par emplacement, sous commandLock
+    std::array<SlotData, numSlots> pendingData;
+    uint32_t pendingDataMask = 0;
+    std::array<std::atomic<int>, numSlots> pedalActivity;   // ce que joue chaque pédale (-1 : rien)
 
     // Objets à détruire, rendus par le fil audio (un écrivain, un lecteur)
     struct Trash { Pedal* pedal = nullptr; Convolution* impulse = nullptr; };
@@ -143,6 +160,7 @@ private:
     std::mutex serverLock;
     int port = 0, ticks = 0;
     std::string pendingIrName;
+    std::unique_ptr<PresetStore> presets;
 };
 
 } // namespace jsg::plugin

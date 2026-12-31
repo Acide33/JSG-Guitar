@@ -7,7 +7,7 @@
 # Le kit VST3 se télécharge avec : git clone --recursive https://github.com/steinbergmedia/vst3sdk.git
 # (build.bat le fait tout seul s'il manque)
 cmake_minimum_required (VERSION 3.25)
-project (JSGGuitarVST3 VERSION 0.1.0 LANGUAGES C CXX)
+project (JSGGuitarVST3 VERSION 0.2.0 LANGUAGES C CXX)
 
 set (VST3_SDK "${CMAKE_CURRENT_SOURCE_DIR}/vst3sdk" CACHE PATH "Dossier du kit VST3 de Steinberg (github.com/steinbergmedia/vst3sdk)")
 set (JSG_SOURCES "${CMAKE_CURRENT_SOURCE_DIR}/.." CACHE PATH "Sources communes avec JSG Guitar PC (moteur, src, third_party)")
@@ -42,6 +42,7 @@ smtg_add_vst3plugin (JSGGuitar
         src/plugin_view.cpp
         "${JSG_SOURCES}/src/server.cpp"
         "${JSG_SOURCES}/src/decode.cpp"
+        "${JSG_SOURCES}/src/preset_store.cpp"
         "${VST3_SDK}/public.sdk/source/vst/vstsinglecomponenteffect.cpp"
 )
 

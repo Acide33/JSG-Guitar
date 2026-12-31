@@ -247,3 +247,65 @@ button { font-family: inherit; }
 
 .tuner-note { position: absolute; text-align: center; font: 700 46px var(--font); }
 .tuner-sub { position: absolute; text-align: center; font-size: 14px; color: var(--dim); }
+
+/* --- Fenêtre de réglage de la pédale ARPÈGE -------------------------------- */
+.pedit { position: absolute; border-radius: 4px; background: rgba(0,0,0,0.45); border: 1px solid rgba(255,255,255,0.35); cursor: pointer; }
+.pedit:hover { background: rgba(0,0,0,0.75); border-color: var(--blue-light); }
+.pedit svg { display: block; width: 100%; height: 100%; stroke: #fff; stroke-width: 1.8; stroke-linecap: round; fill: #fff; }
+.pedal .shade { z-index: 0; } .pedal .pedit { z-index: 1; }
+.toolwin { z-index: 40; box-shadow: 0 12px 50px rgba(0,0,0,0.8); }
+.toolwin .grip { position: absolute; cursor: move; }
+.arpexample { position: absolute; display: flex; justify-content: flex-end; align-items: center; gap: 8px; font: 13px var(--font); color: var(--dim); }
+.arpexample .arr { cursor: pointer; padding: 0 8px; font-size: 19px; line-height: 18px; color: var(--blue); }
+.arpexample .arr:hover { color: var(--blue-light); }
+.arpgraph { position: absolute; display: flex; border-radius: 6px; background: #07090d; border: 1px solid var(--outline); }
+.arpgraph .cell { flex: 1; position: relative; border-left: 1px solid #141a23; }
+.arpgraph .cell:first-child { border-left: 0; }
+.arpgraph .cell:nth-child(odd):not(:first-child) { border-left-color: #2b3340; }
+.arpgraph .cell i { position: absolute; left: 4px; right: 4px; height: 9px; border-radius: 3px; background: #c2407f; }
+.arpgraph .cell.root i { background: var(--blue); }
+.arpgraph .cell.random i { background: #4a5262; }
+.arpgraph .cell span { position: absolute; left: 0; right: 0; bottom: 5px; text-align: center; font: 700 12px var(--font); color: var(--text); }
+.arpvalue { position: absolute; font: 700 25px var(--font); color: var(--text); display: flex; align-items: center; white-space: nowrap; }
+.arpslider { position: absolute; cursor: pointer; }
+.arpslider::before { content: ""; position: absolute; left: 0; right: 0; top: 11px; height: 6px; border-radius: 3px; background: #04060a; box-shadow: 0 0 0 1px var(--outline); }
+.arpslider .fill { position: absolute; left: 0; top: 11px; height: 6px; border-radius: 3px; background: var(--blue); }
+.arpslider .thumb { position: absolute; top: 5px; width: 18px; height: 18px; border-radius: 50%; background: linear-gradient(#f2f5f9, #6c737e); box-shadow: 0 1px 4px #000; }
+.arpslider.off { opacity: 0.35; }
+
+/* --- ARPÈGE 2 : une note, un arpège ---------------------------------------- */
+.a2key { position: absolute; border-radius: 5px; border: 1.2px solid #59626f; background: linear-gradient(#e9edf2, #b9c0ca); color: #10151c; cursor: pointer;
+  font: 700 15px var(--font); display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.a2key small { font: 400 10.5px var(--font); opacity: 0.75; }
+.a2key.sharp { background: linear-gradient(#2b323d, #11151b); color: #e6eaf0; border-color: #465061; }
+.a2key:hover { filter: brightness(1.12); }
+.a2key.mute { opacity: 0.45; }
+.a2key.selected { border-color: var(--blue-light); box-shadow: 0 0 0 2px var(--blue); }
+.a2key::after { content: ""; position: absolute; top: 4px; right: 5px; width: 7px; height: 7px; border-radius: 50%; background: rgba(0,0,0,0.28); }
+.a2key.live::after { background: #ff4fa0; box-shadow: 0 0 9px 3px rgba(255,79,160,0.7); }
+.a2canvas { position: absolute; border: 1px solid var(--outline); border-radius: 5px; cursor: crosshair; }
+.toolwin .btn.small { font-size: 12.5px; }
+.toolwin .sep { position: absolute; left: 16px; right: 16px; height: 1px; background: #222a36; }
+
+/* --- WAH AUTO --------------------------------------------------------------- */
+.pedit .arc { fill: none; }
+.plock svg { stroke-width: 1.6; }
+.plock:not(.on) .arc { transform: translate(-3.5px, -0.5px); }   /* anse ouverte */
+.plock.on { background: #ffcf4a; border-color: #fff3c4; box-shadow: 0 0 8px 2px rgba(255,207,74,0.6); }
+.plock.on svg { stroke: #1a1300; fill: #1a1300; }
+.toolwin .btn.lockbtn.on { background: #d99a13; border-color: #ffe9a8; color: #140e00; }
+
+/* --- KARAMEL ---------------------------------------------------------------- */
+.pboost { font: 700 9.5px/18px var(--font); color: #fff; text-align: center; letter-spacing: 0.3px; }
+.pboost.on { background: #ff5a2a; border-color: #ffd2c2; box-shadow: 0 0 9px 3px rgba(255,90,42,0.6); }
+.toolwin .btn.boostbtn.on { background: #e24a1c; border-color: #ffd2c2; color: #fff; }
+
+/* --- ORBITE ---------------------------------------------------------------- */
+.pgel { font: 700 10.5px/18px var(--font); color: #fff; text-align: center; letter-spacing: 0.5px; }
+.pgel.on { background: #bdf2ff; border-color: #fff; color: #06303c; box-shadow: 0 0 10px 3px rgba(150,235,255,0.65); }
+.toolwin .btn.gelbtn.on { background: #a9ebfb; border-color: #fff; color: #06303c; }
+
+/* --- GRAVITÉ --------------------------------------------------------------- */
+.pjump { font: 700 10px/18px var(--font); color: #fff; text-align: center; letter-spacing: 0.3px; }
+.pjump.on { background: #4fe0cf; border-color: #e6fffb; color: #003530; box-shadow: 0 0 10px 3px rgba(79,224,207,0.65); }
+.toolwin .btn.jumpbtn.on { background: #37cbbb; border-color: #e6fffb; color: #003530; }

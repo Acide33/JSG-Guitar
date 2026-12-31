@@ -11,6 +11,12 @@ import {
 } from './data.js';
 import * as S from './state.js';
 import { AudioSystem, NativeAudio, isDesktopApp, isPluginMode, localStorageGet, localStorageSet } from './audio.js';
+import { createArpeggioWindow } from './arpeggio.js';
+import { createArpeggio2Window } from './arpeggio2.js';
+import { createWahWindow } from './wah.js';
+import { createDistWindow } from './distortion.js';
+import { createOrbitWindow } from './orbite.js';
+import { createGravityWindow } from './gravity.js';
 import { detectPitch, noteName, noteLetter } from './tuner.js';
 import {
   el, place, stage, setStageScale, stagePoint, fitText, pointerKnob, drawnKnob, selector, powerIcon, ledButton,
@@ -137,7 +143,18 @@ function showPresetMenu(anchor) {
   items.push({ separator: true },
     { text: 'Enregistrer sous…', onClick: askPresetName },
     { text: 'Supprimer ce preset', disabled: !isUser, onClick: () => S.deleteUserPreset(current) });
+  if (S.presetsInFiles()) items.push({ text: 'Ouvrir le dossier des presets', onClick: () => audio.send({ t: 'presetOpenFolder' }) });
   showMenu(items, anchor);
+}
+
+/** PC et plug-in : presets en fichiers dans Documents\JSG Guitar\Presets (anciens presets récupérés une fois). */
+async function startFilePresets() {
+  audio.on('presetSaved', (m) => { if (!m.ok) modal('Preset non enregistré', `Le preset « ${m.name} » n'a pas pu être écrit : ${m.error}.`); });
+  window.addEventListener('focus', () => S.reloadFilePresets());   // presets ajoutés à la main dans le dossier
+  try {
+    const moved = await S.useFilePresets(audio);
+    if (moved) toast(`${moved} preset${moved > 1 ? 's' : ''} récupéré${moved > 1 ? 's' : ''} et enregistré${moved > 1 ? 's' : ''} dans ${S.getPresetFolder() || 'Documents'}.`, 8000);
+  } catch { /* programme ancien : presets gardés dans la fenêtre */ }
 }
 
 function askPresetName() {
@@ -148,7 +165,9 @@ function askPresetName() {
   input.type = 'text';
   const current = S.getPresetName();
   input.value = factoryPresets.some((p) => p.name === current) ? 'Mon preset' : current;
-  el('p', 'note', box).textContent = desktop ? 'Les presets sont gardés dans le profil de JSG Guitar. Pour les sauvegarder ou les échanger : bouton Exporter (en haut à droite).' : 'Les presets sont gardés dans ce navigateur. Pour les sauvegarder ou les passer à la version PC : bouton Exporter (en haut à droite).';
+  el('p', 'note', box).textContent = S.presetsInFiles()
+    ? `Chaque preset est un fichier .jsgpreset dans ${S.getPresetFolder() || (macApp ? 'Documents/JSG Guitar/Presets' : 'Documents\\JSG Guitar\\Presets')}, ${macApp ? '' : 'partagé entre la version PC et le plug-in'}`.replace(/, $/, '') + '. Copiez ce dossier pour les sauvegarder.'
+    : 'Les presets sont gardés dans ce navigateur. Pour les sauvegarder ou les passer à la version PC : bouton Exporter (en haut à droite).';
   modal('Enregistrer le preset', box, [
     { text: 'Annuler' },
     { text: 'Enregistrer', primary: true, onClick: () => {
@@ -290,10 +309,10 @@ function showAbout() {
   }
   if (desktop) {
     const s = audio.status || {};
-    modal(macApp ? 'JSG Guitar — version Mac (prototype)' : 'JSG Guitar — version PC (prototype sans JUCE)',
-      "Simulateur d'ampli guitare et basse : même moteur que la version navigateur, mais le son passe directement par la carte son (" + (macApp ? 'Core Audio' : 'WASAPI') +
-      (s.running ? (s.exclusive ? ', mode exclusif' : ', mode partagé') + `, ${s.sampleRate} Hz, ${s.blockSize} échantillons, latence ${audio.latencyMs().toFixed(1)} ms` : '') + ").\n\n" +
-      `En plus de la version navigateur : changement de tonalité du lecteur, enregistrements dans ${musicDir}, choix du mode exclusif et du tampon.\n\n` +
+    modal(macApp ? 'JSG Guitar — version Mac (prototype)' : 'JSG Guitar — version PC',
+      "Simulateur d'ampli guitare et basse : même moteur que la version navigateur, mais le son passe directement par la carte son (" + (macApp ? 'Core Audio' : s.asio ? 'ASIO' : 'WASAPI') +
+      (s.running ? (s.asio ? '' : s.exclusive ? ', mode exclusif' : ', mode partagé') + `, ${s.sampleRate} Hz, ${s.blockSize} échantillons, latence ${audio.latencyMs().toFixed(1)} ms` : '') + ").\n\n" +
+      `En plus de la version navigateur : changement de tonalité du lecteur, enregistrements dans ${musicDir}, choix ${macApp ? '' : 'du pilote (Windows ou ASIO), '}du mode exclusif et du tampon.\n\n` +
       "Pas encore dans ce prototype : plug-ins (CLAP prévu), pédales .jsgpedal, séparation des pistes, boîte à rythmes.");
     return;
   }
@@ -512,6 +531,21 @@ function dropTarget(element, onFile) {
 // Page 2 : le pédalier
 const slotX = [103.5, 290.8, 481.1, 672.0, 862.5, 1053.0, 1243.4, 1433.6];
 const slotY = [732.7, 890.7], lightY = [675.5, 828.0];
+// Fenêtres de réglage des pédales qui en ont une (une seule ouverte à la fois)
+const pedalWindows = { arpeggio: createArpeggioWindow({ plugin }), arpeggio2: createArpeggio2Window({ plugin, audio }), autowah: createWahWindow({ audio }), karamel: createDistWindow({ audio }), orbite: createOrbitWindow({ plugin, audio }), gravite: createGravityWindow({ audio }) };
+const pedalButtons = {
+  lock: { className: 'plock', x: 8, w: 26, titles: ['Verrouiller la pédale sur la position POS', 'Verrouillée sur POS. Cliquer pour rendre la wah automatique.'],
+    html: '<svg viewBox="0 0 26 20"><path class="arc" d="M9.5 9V6.5a3.5 3.5 0 0 1 7 0V9"/><rect x="7.5" y="9" width="11" height="8" rx="1.5"/></svg>' },
+  boost: { className: 'pboost', x: 5, w: 40, titles: ['Allumer le boost', 'Boost allumé. Cliquer pour l’éteindre.'], html: 'BOOST' },
+  freeze: { className: 'pgel', x: 8, w: 34, titles: ['Geler l’instant : il dure sans fin, jouez par-dessus', 'Instant gelé. Cliquer pour le libérer.'], html: 'GEL' },
+  jump: { className: 'pjump', x: 6, w: 38, titles: ['SAUT : toute la guitare glisse vers la hauteur réglée', 'En l’air. Cliquer pour revenir.'], html: 'SAUT' },
+};
+const pedalWindow = (slot) => pedalWindows[pedals[S.slotTypes[slot]]?.id];
+function openPedalWindow(slot, toggle) {
+  const w = pedalWindow(slot);
+  for (const other of Object.values(pedalWindows)) if (other !== w) other.close();
+  if (toggle) w.toggle(slot); else w.open(slot);
+}
 const bodyW = 144, bodyH = 102;
 const slotViews = [];
 
@@ -559,10 +593,24 @@ function makeSlot(parent, slot) {
     strip.addEventListener('click', (ev) => { ev.stopPropagation(); showSlotMenu(slot, strip); });
     box.addEventListener('contextmenu', (ev) => { ev.preventDefault(); showSlotMenu(slot, strip); });
 
-    const count = info.knobs.length, dia = count >= 4 ? 27 : 30;
+    const count = info.knobs.filter((k) => !k.button).length, dia = count >= 4 ? 27 : 30;
     const kcy = 20 + 4 + dia / 2;
     const ink = brightness(c) > 0.55 ? '#101317' : '#fff';
     const knobs = info.knobs.map((k, i) => {
+      if (k.button) {      // réglage à deux états : un bouton à côté de l'interrupteur (cadenas de la wah, boost)
+        const look = pedalButtons[k.button];
+        const b = place(el('div', 'pedit ' + look.className, box), look.x, bodyH - 26, look.w, 20);
+        b.innerHTML = look.html;
+        b.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+        b.addEventListener('click', (ev) => { ev.stopPropagation(); S.setSlotKnob(slot, i, S.slotKnob(slot, i) > 0.5 ? 0 : 1); });
+        const show = () => {
+          const on = S.slotKnob(slot, i) > 0.5;
+          b.classList.toggle('on', on);
+          b.title = look.titles[on ? 1 : 0];
+        };
+        show();
+        return show;
+      }
       const kcx = Math.round(bodyW * (i + 0.5) / count);
       const kn = place(el('div', 'pknob', box), kcx - dia / 2 + 1.5, kcy - dia / 2 + 1.5, dia - 3, dia - 3);
       const r = (dia - 3) / 2;
@@ -572,8 +620,9 @@ function makeSlot(parent, slot) {
       const label = place(el('div', 'klabel', box), kcx - 30, kcy + dia / 2 - 1, 60, 12);
       label.textContent = k.name;
       label.style.color = ink;
+      if (count >= 4) label.style.fontSize = '8.5px';
       const update = () => { ptr.style.transform = `rotate(${angleFor(S.slotKnob(slot, i))}deg)`; };
-      makeDraggable(kn, { get: () => S.slotKnob(slot, i), set: (p) => { S.setSlotKnob(slot, i, p); update(); }, sensitivity: 180,
+      makeDraggable(kn, { get: () => S.slotKnob(slot, i), set: (p) => { S.setSlotKnob(slot, i, p); update(); }, sensitivity: 180, steps: k.steps,
         reset: () => { S.setSlotKnob(slot, i, knobPositionDefault(k)); update(); },
         bubble: () => ({ x: x0 + bx + kcx, y: top + by + kcy - dia / 2 - 4, text: knobFormat(k, S.slotKnob(slot, i)) }) });
       update();
@@ -586,6 +635,13 @@ function makeSlot(parent, slot) {
     foot.addEventListener('pointerdown', (ev) => ev.stopPropagation());
     const led = place(el('div', 'redled', box), bodyW / 2 + 7 - 11 - 13 - 4.5, bodyH - 15 - 4.5);
     const shadeEl = el('div', 'shade', box);
+    if (pedalWindows[info.id]) {
+      const more = place(el('div', 'pedit', box), bodyW - 34, bodyH - 26, 26, 20);
+      more.title = 'Ouvrir la fenêtre de réglage';
+      more.innerHTML = '<svg viewBox="0 0 26 20"><path d="M5 6h16M5 14h16"/><circle cx="10" cy="6" r="2.6"/><circle cx="17" cy="14" r="2.6"/></svg>';
+      more.addEventListener('pointerdown', (ev) => ev.stopPropagation());
+      more.addEventListener('click', (ev) => { ev.stopPropagation(); openPedalWindow(slot, true); });
+    }
 
     enablePedalDrag(box, slot);
     view = { box, knobs, led, shadeEl };
@@ -660,6 +716,7 @@ function showSlotMenu(slot, anchor) {
   if (S.slotTypes[slot] < 0) { showMenu(catalogueItems(slot), anchor); return; }
   const firstRow = slot < slotsPerRow, col = slot % slotsPerRow;
   showMenu([
+    ...(pedalWindow(slot) ? [{ text: 'Ouvrir la fenêtre de réglage', onClick: () => openPedalWindow(slot) }, { separator: true }] : []),
     { text: 'Remplacer par', submenu: catalogueItems(slot) },
     { text: 'Retirer la pédale', onClick: () => S.placePedal(slot, null) },
     { separator: true },
@@ -956,7 +1013,7 @@ const player = (() => {
 
 //==============================================================================
 // Panneaux des onglets (AMPLI, CAB, FX, EQ, TOOLS), sur la façade de la tête d'ampli
-const panelArea = [452, 184, 728, 234], wideArea = [268, 180, 1000, 242];
+const panelArea = [452, 184, 728, 234], wideArea = [268, 180, 1000, 242], fxArea = [324, 176, 888, 272];   // FX : 5 pédales par ligne, 5 lignes
 
 function makePanel(title, area, subtitle) {
   const [x, y, w, h] = area;
@@ -1069,7 +1126,7 @@ const panels = [];
 
 // --- FX : le catalogue des pédales ---
 {
-  const e = makePanel('FX — PÉDALES', panelArea, 'Clic : ajouter au pédalier.');
+  const e = makePanel('FX — PÉDALES', fxArea, 'Clic : ajouter au pédalier.');
   const cats = [...new Set(pedals.map((p) => p.category))];
   cats.forEach((cat, row) => {
     const y = 48 + row * 38;
@@ -1083,10 +1140,10 @@ const panels = [];
       chip.addEventListener('click', () => addPedalFromCatalogue(p.id));
     });
   });
-  const note = place(el('div', 'hint', e), 16, 202, 470, 24);
+  const note = place(el('div', 'hint', e), 16, 240, 470, 24);
   note.style.textAlign = 'left'; note.style.fontSize = '12px';
   note.textContent = desktop ? 'Plug-ins : bientôt (format CLAP).' : 'Pédales .jsgpedal et plug-ins VST3 : dans la version PC.';
-  button(e, { x: 502, y: 196, w: 210, h: 30, text: 'VIDER LE PÉDALIER', onClick: () => S.clearAllSlots() });
+  button(e, { x: 662, y: 234, w: 210, h: 30, text: 'VIDER LE PÉDALIER', onClick: () => S.clearAllSlots() });
   panels.push({ e });
 }
 
@@ -1325,7 +1382,8 @@ async function showDesktopAudioSettings() {
   const list = await audio.devices();
   box.innerHTML = '';
 
-  const cfg = { inputId: '', outputId: '', exclusive: true, bufferFrames: 128, sampleRate: 48000, inputChannel: 0, ...(audio.status?.config || {}) };
+  const cfg = { inputId: '', outputId: '', exclusive: true, bufferFrames: 128, sampleRate: 48000, inputChannel: 0, asio: false, asioDriver: '', ...(audio.status?.config || {}) };
+  const asioList = list.asio || [];
   const select = (label, options, value, onChange) => {
     const row = el('div', 'row', box);
     el('label', '', row).textContent = label;
@@ -1338,18 +1396,27 @@ async function showDesktopAudioSettings() {
   };
   const named = (devices) => devices.map((d) => [d.id, d.name + (d.default ? '  (par défaut)' : '')]);
 
-  select('Entrée (guitare)', [['', `Entrée par défaut de ${OS}`], ...named(list.inputs), ['none', 'Aucune (lecteur de morceau seulement)']], cfg.inputId, (v) => apply({ inputId: v }));
-  select('Sortie', [['', `Sortie par défaut de ${OS}`], ...named(list.outputs)], cfg.outputId, (v) => apply({ outputId: v }));
-  select('Mode', macApp
-    ? [['1', 'Fréquence choisie ici (ci-dessous)'], ['0', 'Fréquence de Configuration audio et MIDI']]
-    : [['1', 'Exclusif — la plus faible latence'], ['0', 'Partagé — les autres logiciels gardent le son']], cfg.exclusive ? '1' : '0', (v) => apply({ exclusive: v === '1' }));
-  select('Tampon', [32, 48, 64, 96, 128, 256, 512].map((n) => [n, `${n} échantillons`]), cfg.bufferFrames, (v) => apply({ bufferFrames: +v }));
+  // Pilote : Windows (WASAPI) ou un pilote ASIO installé (pas sur Mac)
+  const driverValue = cfg.asio ? 'asio:' + (cfg.asioDriver || asioList[0]?.id || '') : 'wasapi';
+  if (!macApp) select('Pilote', [['wasapi', 'Windows (WASAPI)'], ...asioList.map((d) => ['asio:' + d.id, 'ASIO — ' + d.name])], driverValue, (v) => {
+    if (v === 'wasapi') apply({ asio: false });
+    else apply({ asio: true, asioDriver: v.slice(5) });
+  });
+  const wasapiRows = [
+    select('Entrée (guitare)', [['', `Entrée par défaut de ${OS}`], ...named(list.inputs), ['none', 'Aucune (lecteur de morceau seulement)']], cfg.inputId, (v) => apply({ inputId: v })),
+    select('Sortie', [['', `Sortie par défaut de ${OS}`], ...named(list.outputs)], cfg.outputId, (v) => apply({ outputId: v })),
+    select('Mode', macApp
+      ? [['1', 'Fréquence choisie ici (ci-dessous)'], ['0', 'Fréquence de Configuration audio et MIDI']]
+      : [['1', 'Exclusif — la plus faible latence'], ['0', 'Partagé — les autres logiciels gardent le son']], cfg.exclusive ? '1' : '0', (v) => apply({ exclusive: v === '1' })),
+  ].map((s) => s.parentElement);
+  select('Tampon', [32, 48, 64, 96, 128, 192, 256, 512, 1024].map((n) => [n, `${n} échantillons`]), cfg.bufferFrames, (v) => apply({ bufferFrames: +v }));
   select('Fréquence', [44100, 48000, 88200, 96000].map((n) => [n, `${n} Hz`]), cfg.sampleRate, (v) => apply({ sampleRate: +v }));
   select('Canal de la guitare', [[0, 'Entrée 1 (gauche)'], [1, 'Entrée 2 (droite)'], [2, 'Les deux mélangées']], cfg.inputChannel, (v) => apply({ inputChannel: +v }));
 
   const info = el('p', 'note', box);
   const row = el('div', 'buttons', box);
   row.style.justifyContent = 'flex-start';
+  row.style.flexWrap = 'wrap';
   const releaseB = el('button', 'btn', row);
   const measureB = el('button', 'btn', row);
   measureB.textContent = 'Mesurer la latence réelle…';
@@ -1357,11 +1424,24 @@ async function showDesktopAudioSettings() {
   const folderB = el('button', 'btn', row);
   folderB.textContent = 'Dossier des enregistrements';
   folderB.addEventListener('click', () => audio.openRecordings());
-  el('p', 'note', box).textContent = macApp
-    ? "Sur Mac, les autres logiciels gardent le son : le tampon ne concerne que JSG Guitar. Pour la plus faible latence, " +
-      "utilisez la même carte son (USB) pour l'entrée et la sortie. Si le son craque, augmentez le tampon."
-    : "Mode exclusif : JSG Guitar prend la carte son pour lui seul (les autres logiciels sont muets pendant ce temps). " +
-      "Si le son craque, augmentez le tampon. « Libérer la carte son » la rend aux autres logiciels sans fermer JSG Guitar.";
+  const panelB = el('button', 'btn', row);
+  panelB.textContent = 'Panneau du pilote';
+  panelB.addEventListener('click', () => audio.openAsioPanel());
+  const help = el('p', 'note', box);
+  function showMode() {
+    for (const r of wasapiRows) r.style.display = cfg.asio ? 'none' : '';
+    panelB.style.display = cfg.asio ? '' : 'none';
+    help.textContent = cfg.asio
+      ? "ASIO : le pilote de la carte son (Roland, Focusrite, Steinberg…) échange le son directement avec JSG Guitar, pour la latence la plus faible. " +
+        "Entrées 1-2 et sorties 1-2 de la carte. Si le pilote n'accepte pas le tampon choisi, il prend le plus proche ; certains se règlent seulement dans leur panneau."
+      : macApp
+      ? "Sur Mac, les autres logiciels gardent le son : le tampon ne concerne que JSG Guitar. Pour la plus faible latence, " +
+        "utilisez la même carte son (USB) pour l'entrée et la sortie. Si le son craque, augmentez le tampon."
+      : "Mode exclusif : JSG Guitar prend la carte son pour lui seul (les autres logiciels sont muets pendant ce temps). " +
+        "Si le son craque, augmentez le tampon. « Libérer la carte son » la rend aux autres logiciels sans fermer JSG Guitar." +
+        (asioList.length ? '' : " Aucun pilote ASIO n'est installé sur ce PC.");
+  }
+  showMode();
 
   let busy = false;
   async function apply(change) {
@@ -1374,6 +1454,7 @@ async function showDesktopAudioSettings() {
     box.querySelectorAll('select, button').forEach((e) => (e.disabled = false));
     busy = false;
     lastMeasure = null;
+    showMode();
     showInfo();
     setTimeout(async () => { await audio.refreshStatus(); showInfo(); }, 2500);
   }
@@ -1382,13 +1463,14 @@ async function showDesktopAudioSettings() {
     const s = audio.status || {};
     if (s.running) {
       info.innerHTML =
-        `<b>${s.exclusive ? 'Mode exclusif' : 'Mode partagé'}</b> — ${s.sampleRate} Hz, ${s.blockSize} échantillons (${escapeHtml(s.format || '')})<br>` +
+        `<b>${s.asio ? 'ASIO' : s.exclusive ? 'Mode exclusif' : 'Mode partagé'}</b> — ${s.sampleRate} Hz, ${s.blockSize} échantillons (${escapeHtml(s.format || '')})<br>` +
         `Entrée : ${escapeHtml(s.inputName || 'aucune')} — Sortie : ${escapeHtml(s.outputName || '')}<br>` +
         `Latence : entrée ${s.inputLatencyMs.toFixed(1)} ms + sortie ${s.outputLatencyMs.toFixed(1)} ms` +
         (s.engineLatency ? ` + moteur ${(1000 * s.engineLatency / s.sampleRate).toFixed(1)} ms` : '') +
-        ` = <b>${audio.latencyMs().toFixed(1)} ms</b> (annoncée par ${OS})` +
+        ` = <b>${audio.latencyMs().toFixed(1)} ms</b> (annoncée par ${s.asio ? 'le pilote' : OS})` +
         (s.inputQueueMs > 0.05 ? `<br>Entrée en attente : ${s.inputQueueMs.toFixed(1)} ms` : '') +
-        (s.glitches ? ` — l'entrée a pris du retard ${s.glitches} fois (augmentez le tampon si ça craque)` : '') +
+        (s.glitches ? (s.asio ? `<br>Le pilote a signalé ${s.glitches} surcharge(s) : augmentez le tampon si ça craque`
+                              : ` — l'entrée a pris du retard ${s.glitches} fois (augmentez le tampon si ça craque)`) : '') +
         (lastMeasure ? `<br>Latence réelle mesurée : <b>${lastMeasure.ms.toFixed(1)} ms</b> aller-retour (câble sortie → entrée)` : '') +
         (s.note ? `<br><span style="color:#ffb74d">${escapeHtml(s.note)}</span>` : '');
     } else {
@@ -1686,6 +1768,7 @@ async function startAudio() {
   root.addEventListener('pointerdown', () => audio.needsResume() && audio.resume(), { once: false });
   if (desktop) {
     showAudioProblem(audio.status);
+    startFilePresets();
     audio.on('closed', () => modal('JSG Guitar', 'Le programme JSG Guitar est fermé. Relancez-le pour continuer à jouer.'));
   }
 }
@@ -1712,6 +1795,7 @@ async function startPlugin() {
   }
   S.connectAudio(audio, false);
   audioStarted = true;
+  startFilePresets();
   if (audio.lastState) applyPluginState(audio.lastState);
 }
 

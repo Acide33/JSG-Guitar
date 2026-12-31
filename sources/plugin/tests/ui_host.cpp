@@ -17,6 +17,9 @@ int main (int argc, char** argv)
 {
     Core core;
     core.setInterfaceFolder (argv[1]);
+    if (argc > 2) core.setPresetStore (std::make_unique<jsg::PresetStore> (std::filesystem::path (argv[2]) / "Presets",
+                                                                            std::filesystem::path (argv[2]) / "marker.txt",
+                                                                            std::vector<std::filesystem::path> { std::filesystem::path (argv[2]) / "Interface" }));
     core.prepare (48000);
     core.onUserEdit = [] (int i, float v) { std::printf ("EDIT %d %.4f\n", i, v); std::fflush (stdout); };
     core.onStateChanged = [] { std::printf ("DIRTY\n"); std::fflush (stdout); };

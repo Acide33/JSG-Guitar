@@ -7,8 +7,10 @@
 #include "base/source/fstreamer.h"
 #include "pluginterfaces/base/ibstream.h"
 #include "pluginterfaces/vst/ivstparameterchanges.h"
+#include "pluginterfaces/vst/ivstprocesscontext.h"
 #include "public.sdk/source/vst/utility/stringconvert.h"
 
+#include <cstdlib>
 #include <cstring>
 
 #ifdef _WIN32
@@ -16,6 +18,9 @@
   #define NOMINMAX
  #endif
  #include <windows.h>
+ #include <objbase.h>
+ #include <shellapi.h>
+ #include <shlobj.h>
 #else
  #include <dlfcn.h>
 #endif
@@ -156,6 +161,34 @@ Plugin::Plugin()
 {
     core.setInterfaceFolder (interfaceFolder());
 
+    // Presets en fichiers : Documents\JSG Guitar\Presets, partagé avec la version PC
+    {
+        std::filesystem::path documents, data;
+       #ifdef _WIN32
+        PWSTR path = nullptr;
+        if (SUCCEEDED (SHGetKnownFolderPath (FOLDERID_Documents, KF_FLAG_CREATE, nullptr, &path))) documents = path;
+        CoTaskMemFree (path);
+        path = nullptr;
+        if (SUCCEEDED (SHGetKnownFolderPath (FOLDERID_LocalAppData, KF_FLAG_CREATE, nullptr, &path))) data = path;
+        CoTaskMemFree (path);
+        data /= L"JSG Guitar";
+       #else
+        const char* home = std::getenv ("HOME");
+        documents = home != nullptr ? std::filesystem::path (home) / "Documents" : std::filesystem::temp_directory_path();
+        data = (home != nullptr ? std::filesystem::path (home) / ".local" / "share" : std::filesystem::temp_directory_path()) / "JSG Guitar";
+       #endif
+        core.setPresetStore (std::make_unique<PresetStore> (documents / "JSG Guitar" / "Presets", data / "presets-recuperes.txt",
+                                                            std::vector<std::filesystem::path> { data / "Interface" }));
+    }
+    core.revealFolder = [] (const std::filesystem::path& folder)
+    {
+       #ifdef _WIN32
+        ShellExecuteW (nullptr, L"open", folder.wstring().c_str(), nullptr, nullptr, SW_SHOWNORMAL);
+       #else
+        (void) folder;
+       #endif
+    };
+
     core.onUserEdit = [this] (int index, float plain)
     {
         { const std::lock_guard<std::mutex> lock (editLock); pendingEdits.push_back ({ index, plain }); }
@@ -174,6 +207,8 @@ tresult PLUGIN_API Plugin::initialize (FUnknown* context)
 {
     const tresult result = SingleComponentEffect::initialize (context);
     if (result != kResultOk) return result;
+
+    processContextRequirements.needTempo();
 
     addAudioInput (STR16 ("Entrée"), SpeakerArr::kStereo);
     addAudioOutput (STR16 ("Sortie"), SpeakerArr::kStereo);
@@ -247,6 +282,9 @@ tresult PLUGIN_API Plugin::process (ProcessData& data)
             }
         }
     }
+
+    if (data.processContext != nullptr && (data.processContext->state & ProcessContext::kTempoValid) != 0)
+        core.setHostTempo (data.processContext->tempo);
 
     if (data.numSamples <= 0 || data.numOutputs < 1 || data.outputs[0].numChannels < 1) return kResultOk;
 

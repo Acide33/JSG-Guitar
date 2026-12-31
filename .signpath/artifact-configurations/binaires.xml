@@ -3,12 +3,12 @@
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
     <directory path="app">
-      <pe-file path="JSG Guitar.exe" product-name="JSG Guitar" product-version="0.1.0">
+      <pe-file path="JSG Guitar.exe" product-name="JSG Guitar" product-version="0.2.0">
         <authenticode-sign/>
       </pe-file>
     </directory>
     <directory path="vst3/JSG Guitar.vst3/Contents/x86_64-win">
-      <pe-file path="JSG Guitar.vst3" product-name="JSG Guitar" product-version="0.1.0">
+      <pe-file path="JSG Guitar.vst3" product-name="JSG Guitar" product-version="0.2.0">
         <authenticode-sign/>
       </pe-file>
     </directory>

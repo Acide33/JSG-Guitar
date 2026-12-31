@@ -1,5 +1,5 @@
-JSG GUITAR — PLUG-IN VST3 (PROTOTYPE 0.1)
-=========================================
+JSG GUITAR — PLUG-IN VST3 (0.2.0)
+=================================
 
 Le simulateur JSG Guitar dans votre logiciel musical (Reaper, Cubase,
 Studio One, FL Studio, Ableton Live, Bitwig…) : même moteur et même
@@ -34,6 +34,9 @@ CE QUI EST DANS LE PLUG-IN
 - Tout est enregistré dans le projet : réglages, pédales posées, preset,
   canal d'entrée, et le fichier IR lui-même (le projet s'ouvre sur un autre
   PC sans avoir à recopier l'IR).
+- Vos presets (« Enregistrer sous… ») sont des fichiers .jsgpreset dans
+  Documents\JSG Guitar\Presets, le même dossier que la version PC : un
+  preset fait dans l'un apparaît dans l'autre.
 - Entrée mono ou stéréo (canal choisi dans TOOLS > RÉGLAGES AUDIO),
   sortie stéréo.
 
@@ -70,3 +73,132 @@ sources\moteur, sources\src, sources\third_party : le moteur audio et le
                   serveur local, communs avec la version PC
 ui              : l'interface (la même que la version PC ; en mode plug-in,
                   le lecteur et REC sont masqués)
+
+
+PÉDALE ARPÈGE
+-------------
+Onglet FX > ARPÈGE, ou le preset « 16 - Arpège Clean ». Jouez UNE note et
+laissez-la sonner : la pédale déroule l'accord. Chaque coup de médiator
+relance le motif sur la note jouée.
+- ACCORD : octave, quinte, majeur, mineur, sus2, sus4, 7, majeur 7,
+           mineur 7, diminué (toujours à partir de la note jouée).
+- MOTIF  : monte, descend, aller-retour, basse alternée, hasard.
+- TEMPO  : 40 à 240 BPM, en croches (pour des doubles croches, doublez le
+           tempo). Tout à gauche : SYNC 1/16, SYNC triolets, SYNC 1/8, qui
+           suivent le tempo du projet dans le plug-in VST3 (120 BPM dans
+           la version PC).
+- MIX    : 10 = arpège seul ; plus bas, la note directe s'ajoute.
+Placez-la dans la rangée du haut (avant l'ampli). Un accord entier est
+transposé en bloc : dans ce cas, préférez OCTAVE ou QUINTE.
+
+FENÊTRE DE RÉGLAGE : le petit bouton en bas à droite de la pédale (deux
+curseurs) l'ouvre et la ferme. On y trouve tous les accords et motifs en
+boutons, le dessin des notes jouées, le tempo (curseur, - / +, TAP TEMPO)
+et le MIX. Elle se déplace par son titre et peut rester ouverte pendant
+que vous jouez. Échap la ferme. La note « si vous jouez… » ne sert qu'au
+dessin : la pédale part toujours de la note que vous jouez.
+
+PÉDALE ARPÈGE 2 : UNE NOTE, UN ARPÈGE
+-------------------------------------
+Elle reconnaît la note jouée et lance l'arpège réglé pour cette note.
+Onglet FX > ARPÈGE 2, ou les presets « 17 - Arpège 2 en Do majeur » et
+« 18 - Arpège 2 Synthé La mineur ». Le petit bouton de la pédale ouvre la
+fenêtre de réglage.
+- En haut : les 12 notes (7 naturelles, 5 dièses). Le point s'allume quand
+  la note est reconnue. Cliquez sur une note pour régler son arpège.
+- Pour chaque note : arpège oui / non, son, vitesse (noires à sextolets), en
+  boucle ou une fois, 1 à 16 pas, durée des notes, volume de chaque pas.
+- Dessin : clic = poser une note ; clic sur une note = silence ; glisser =
+  dessiner ; clic plus loin = allonger. Une octave en dessous, deux au-dessus.
+- Outils : remplir avec un accord, tout régler dans une tonalité, copier,
+  coller, copier sur les 12 notes, vider, annuler (Ctrl+Z).
+- 5 sons : guitare, harpe, cloche, synthé, orgue. La pédale a un son ; chaque
+  note peut le garder ou avoir le sien.
+- MIX : 5 = guitare et arpège ; 10 = arpège seul. NIVEAU : volume de l'arpège.
+Jouez une note à la fois. Un power chord marche aussi (il suit sa note grave).
+Le temps de reconnaître la note : environ 25 ms à la guitare, plus dans le
+grave de la basse. Les octaves d'une même note partagent le même arpège.
+Les arpèges sont enregistrés dans vos presets et dans le projet du logiciel
+musical. Un preset avec ARPÈGE 2 ne se charge en entier qu'à partir de la 0.2.0.
+Avec un canal saturé, posez-la dans la rangée du bas (après le baffle) pour
+garder le timbre des instruments.
+
+PÉDALE WAH AUTO
+---------------
+Une wah sans pied : plus vous jouez fort, plus elle s'ouvre. Elle apprend
+votre niveau de jeu, donc toute la course sert, micro faible ou fort, et le
+souffle ne la fait pas bouger. Onglet FX > WAH AUTO, ou les presets
+« 19 - Wah auto Funk » et « 20 - Wah auto Solo ».
+- SENS : sensibilité. POS : position quand elle est verrouillée. MIX : 10 =
+  wah seule.
+- CADENAS (en bas à gauche de la pédale) : verrouille la wah sur POS, comme
+  une pédale coincée. Un nouveau clic la rend automatique. C'est le potard 4
+  de la pédale pour l'automation du logiciel musical.
+- Petit bouton à droite : la fenêtre de réglage. La pédale y bouge en direct ;
+  la glisser choisit une position et la verrouille. « VERROUILLER ICI,
+  MAINTENANT » garde la position du moment.
+- 4 caractères : classique, vocale, funk, synthé. Les deux poignées de la
+  courbe règlent le début et la fin de la course.
+- Réglages fins : résonance, ouverture, retour, réponse, graves gardés, seuil
+  du souffle, volume, mouvement inversé, adaptation oui / non, et des
+  réglages tout faits.
+Placez-la AVANT un compresseur : le compresseur écrase les nuances dont la
+wah se sert pour bouger.
+
+PÉDALE KARAMEL : DISTORSION
+---------------------------
+Onglet FX > KARAMEL, ou les presets 21 (Riff), 22 (Solo) et 23 (Cosmos).
+Ce qui la rend différente : le grain s'épanouit pendant que la note tient,
+au lieu de seulement s'éteindre ; le grave est traité à part et reste serré ;
+le toucher commande la saturation.
+- DRIVE, TONE, LEVEL, et le bouton BOOST sur la pédale (c'est le potard 4
+  pour l'automation du logiciel musical).
+- Petit bouton à droite : la fenêtre de réglage.
+  4 caractères : Karamel, Velours (doux), Acier (dur), Cosmos (fuzz).
+  Boost : volume, saturation ou les deux ; force ; bosse de médiums.
+  Égaliseur 5 bandes : glisser les points (volume et fréquence), molette =
+  1 dB, double-clic = 0 dB ; avant ou après la saturation.
+  Grain, épanouissement, chaleur, toucher, octave, mix, coupe-grave, grave à
+  part, noise gate, et des réglages tout faits.
+Jouez-la dans un ampli clair ou crunch. Dans un ampli déjà saturé, le boost
+« volume » ajoute surtout du gain : posez-la en rangée du bas pour qu'il
+monte vraiment le volume.
+
+PÉDALE ORBITE : LA GUITARE DU FUTUR
+-----------------------------------
+Elle enregistre la guitare en permanence et la reconstruit avec des dizaines
+de petits fragments. Un point se déplace entre quatre mondes : Nuage (nappes),
+Cristal (éclats à l'octave), Abysse (profondeurs) et Machine (fragments en
+rythme). Onglet FX > ORBITE, ou les presets 24, 25 et 26.
+- X et Y : place du point (automatisables). MIX : 5 = guitare et effet,
+  10 = effet seul.
+- GEL : fige l'instant, sans fin. Jouez un accord, gelez-le, puis jouez votre
+  solo par-dessus. C'est le potard 4 pour l'automation.
+- Petit bouton à droite : la fenêtre de réglage, avec la carte des mondes.
+  TRAJET : fixe, cercle, huit, errance, ou « mon jeu » (le point suit la force
+  du médiator). HARMONIE : ajoute des octaves, des quintes ou un accord.
+  S'efface quand je joue ; prolonge la note quand la corde s'éteint.
+  VOYAGES : réglages tout faits. ÉTONNE-MOI : un réglage au hasard, mais
+  jouable. REVENIR : retrouve le réglage d'avant.
+Placez-la dans la rangée du bas, après l'ampli. Les harmonies Majeur et Mineur
+ne vont qu'aux notes qui portent cet accord ; Quintes va presque partout.
+
+PÉDALE GRAVITÉ : L'OCTAVEUR DU FUTUR
+------------------------------------
+Cinq voix polyphoniques : deux octaves dessous, une dessous, la quinte, une et
+deux octaves dessus. Les accords restent des accords. Onglet FX > GRAVITÉ, ou
+les presets 27, 28 et 29.
+- GRAVE et AIGU : volume des voix du dessous et du dessus. MIX : 5 = guitare et
+  octaves, 10 = octaves seules.
+- SAUT : toute la guitare glisse vers la hauteur réglée (jusqu'à deux octaves
+  dessus ou dessous). Un nouveau clic la ramène. C'est le potard 4 pour
+  l'automation.
+- Petit bouton à droite : la fenêtre de réglage. Tirez les colonnes pour doser
+  chaque voix ; la jauge de droite règle la hauteur du saut.
+  GRAVE INTELLIGENT : le grave ne suit que la note la plus basse de l'accord,
+  comme un bassiste. APPARITION : les octaves montent doucement, comme un
+  orgue. TOUCHER : les voix du dessus n'arrivent qu'en jouant fort.
+  4 matières : pur, orgue, néon, verre. 9 réglages tout faits.
+Placez-la avant la saturation. Les octaves arrivent en quelques millisecondes
+dans l'aigu, 10 à 30 dans le grave. Sur un accord très serré, les voix du
+dessus peuvent grésiller un peu : baissez LUMIÈRE.

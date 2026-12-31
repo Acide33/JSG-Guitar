@@ -4,4 +4,4 @@
 #define JSG_VENDOR       "JSG"
 #define JSG_URL          ""
 #define JSG_EMAIL        ""
-#define JSG_VERSION_STR  "0.1.0"
+#define JSG_VERSION_STR  "0.2.0"

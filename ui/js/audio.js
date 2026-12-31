@@ -164,6 +164,7 @@ export class AudioSystem extends Emitter {
   setParam(index, value) { this.node?.port.postMessage({ t: 'p', i: index, v: value }); }
   setAll(values) { this.node?.port.postMessage({ t: 'all', values }); }
   setPedal(slot, type) { this.node?.port.postMessage({ t: 'ped', slot, type }); }
+  setSlotData(slot, text) { this.node?.port.postMessage({ t: 'pedData', slot, v: text }); }
   setTuner(on) { this.node?.port.postMessage({ t: 'tuner', on }); }
 
   /** Réponse impulsionnelle : fichier audio décodé à la fréquence du contexte, canal gauche. */
@@ -349,6 +350,7 @@ export class NativeAudio extends Emitter {
     if (m.t === 'status') { this.status = m; this.emit('status', m); }
     if (m.t === 'state') { this.lastState = m; this.emit('state', m); }
     if (m.t === 'p') this.emit('p', m);
+    if (m.t === 'presetSaved') this.emit('presetSaved', m);
     if (m.t === 'm') {
       this.recSeconds = m.rec;
       this.player.update(m);
@@ -371,6 +373,7 @@ export class NativeAudio extends Emitter {
   setParam(index, value) { this.send({ t: 'p', i: index, v: value }); }
   setAll(values) { this.send({ t: 'all', values: Array.from(values) }); }
   setPedal(slot, type) { this.send({ t: 'ped', slot, type }); }
+  setSlotData(slot, text) { this.send({ t: 'pedData', slot, v: text }); }
   setTuner(on) { this.send({ t: 'tuner', on }); }
   setInputChannel(channel) { this.configure({ ...this.status.config, inputChannel: channel }); }
 
@@ -387,6 +390,7 @@ export class NativeAudio extends Emitter {
   stopRecording() { return this.request({ t: 'recStop' }, 'recDone'); }
   recordedSeconds() { return Math.max(0, this.recSeconds || 0); }
   openRecordings() { this.send({ t: 'openFolder' }); }
+  openAsioPanel() { this.send({ t: 'asioPanel' }); }
 
   devices() { return this.request({ t: 'devices' }, 'devices'); }
 

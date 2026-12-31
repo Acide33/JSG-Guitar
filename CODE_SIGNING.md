@@ -1,30 +1,37 @@
 # Code signing policy — Politique de signature
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+À partir de la version 0.2.0, les fichiers Windows publiés de JSG Guitar sont signés avec un certificat
+**Certum Open Source Code Signing** délivré à **Jérôme Soler**, auteur du projet.
+Éditeur affiché par Windows : « Open Source Developer JEROME SOLER ». La préversion 0.1.0 n'est pas signée.
 
-Signature gratuite fournie par [SignPath.io](https://about.signpath.io), certificat de la [SignPath Foundation](https://signpath.org)
-(demande en cours : tant qu'elle n'est pas acceptée, les fichiers publiés ne sont pas signés).
+From version 0.2.0 on, released Windows binaries are signed with a **Certum Open Source Code Signing** certificate
+issued to **Jérôme Soler**, the author of this project. The 0.1.0 pre-release is not signed.
 
 ## Ce qui est signé
 
 Les fichiers Windows publiés dans les [Releases](https://github.com/Acide33/JSG-Guitar/releases) de ce dépôt :
 - `JSG Guitar.exe` (le logiciel) ;
 - `JSG Guitar.vst3` (le plug-in VST3) ;
-- `JSG Guitar Setup.exe` (l'installateur).
+- `JSG Guitar Setup.exe` (l'installateur) et le désinstalleur.
 
-Ils sont compilés par GitHub Actions, sur les machines de GitHub, à partir du code de ce dépôt
-(fichier [.github/workflows/compilation.yml](.github/workflows/compilation.yml)), puis envoyés à SignPath,
-qui vérifie leur origine avant de les signer. `WebView2Loader.dll` est fourni et signé par Microsoft.
+`WebView2Loader.dll` est fourni et signé par Microsoft.
 
-## Équipe et rôles
+## Comment c'est signé
 
-| Rôle | Personne |
-|---|---|
-| Auteur (committer) | [Jérôme Soler (@Acide33)](https://github.com/Acide33) |
-| Relecteur (reviewer) | [Jérôme Soler (@Acide33)](https://github.com/Acide33) — relit toute contribution extérieure avant intégration |
-| Approbateur (approver) | [Jérôme Soler (@Acide33)](https://github.com/Acide33) — approuve à la main chaque demande de signature |
+1. Le logiciel et le plug-in sont compilés par GitHub Actions, à partir du code de ce dépôt
+   ([.github/workflows/compilation.yml](.github/workflows/compilation.yml)).
+2. L'auteur télécharge le résultat (`a-signer-certum`) et lance `installateur/signer_installateur.bat` sur son PC :
+   le script signe le logiciel et le plug-in, fabrique l'installateur, puis le signe à son tour.
+3. La clé privée reste dans le service cloud de Certum (SimplySign). Elle n'est ni sur GitHub ni sur un ordinateur,
+   et chaque séance de signature demande un code à usage unique.
+4. Les signatures sont horodatées (SHA-256) : elles restent valides après l'expiration du certificat.
 
-L'authentification à deux facteurs est activée sur les comptes GitHub et SignPath de l'équipe.
+Ce certificat ne sert qu'à des logiciels open source.
+
+## Vérifier une signature
+
+Clic droit sur le fichier > **Propriétés** > **Signatures numériques** : le signataire doit être
+« Open Source Developer JEROME SOLER ».
 
 ## Confidentialité — Privacy policy
 

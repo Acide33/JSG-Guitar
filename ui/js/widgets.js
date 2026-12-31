@@ -353,3 +353,71 @@ export function modal(title, content, buttons = [{ text: 'OK', primary: true }])
   setTimeout(() => (box.querySelector('input, select, button.on') || box).focus(), 0);
   return { close, box };
 }
+
+//------------------------------------------------------------------------------
+// Fenêtres de réglage des pédales
+/** Fenêtre flottante (cachée au départ) : titre, déplacement par le titre, croix. */
+export function floatingWindow({ x, y, w, h, title, onClose }) {
+  const e = place(el('div', 'panel toolwin hidden', stage()), x, y, w, h);
+  e.addEventListener('click', (ev) => ev.stopPropagation());
+  const t = el('div', 'title', e);
+  t.textContent = title;
+  const subtitle = el('small', '', t);
+  el('div', 'rule', e);
+  const grip = place(el('div', 'grip', e), 0, 0, w - 200, 34);
+  grip.title = 'Glisser pour déplacer la fenêtre';
+  let start = null;
+  grip.addEventListener('pointerdown', (ev) => {
+    const p = stagePoint(ev);
+    start = { dx: p.x - e.offsetLeft, dy: p.y - e.offsetTop };
+    grip.setPointerCapture(ev.pointerId);
+  });
+  grip.addEventListener('pointermove', (ev) => {
+    if (!start) return;
+    const p = stagePoint(ev);
+    e.style.left = Math.min(1536 - w, Math.max(0, p.x - start.dx)) + 'px';
+    e.style.top = Math.min(1024 - h, Math.max(0, p.y - start.dy)) + 'px';
+  });
+  const drop = () => { start = null; };
+  grip.addEventListener('pointerup', drop);
+  grip.addEventListener('pointercancel', drop);
+  button(e, { x: w - 38, y: 6, w: 26, h: 24, text: '×', tooltip: 'Fermer (Échap)', onClick: onClose }).e.classList.add('close');
+  return { e, subtitle };
+}
+
+/** Curseur horizontal. get / set : position 0..1 ; nudge(±1) : molette ; reset : double-clic ; off() : grisé. */
+export function barSlider(parent, { x, y, w, get, set, nudge, reset, off, tooltip }) {
+  const s = place(el('div', 'arpslider', parent), x, y, w, 28);
+  if (tooltip) s.title = tooltip;
+  const fill = el('div', 'fill', s), thumb = el('div', 'thumb', s);
+  const move = (ev) => {
+    const r = s.getBoundingClientRect(), margin = 9 * r.width / w;
+    set(Math.min(1, Math.max(0, (ev.clientX - r.left - margin) / (r.width - 2 * margin))));
+  };
+  let down = false;
+  s.addEventListener('pointerdown', (ev) => { if (ev.button !== 0) return; down = true; s.setPointerCapture(ev.pointerId); move(ev); });
+  s.addEventListener('pointermove', (ev) => { if (down) move(ev); });
+  s.addEventListener('pointerup', () => { down = false; });
+  s.addEventListener('pointercancel', () => { down = false; });
+  s.addEventListener('wheel', (ev) => { ev.preventDefault(); nudge?.(ev.deltaY < 0 ? 1 : -1); }, { passive: false });
+  if (reset) s.addEventListener('dblclick', reset);
+  const update = () => {
+    const p = Math.min(1, Math.max(0, get()));
+    thumb.style.left = p * (w - 18) + 'px';
+    fill.style.width = p * (w - 18) + 'px';
+    s.classList.toggle('off', !!off?.());
+  };
+  return { e: s, update };
+}
+
+/** Bouton TAP TEMPO : appelle onTempo(BPM) à partir du deuxième clic. */
+export function tapButton(parent, box, onTempo) {
+  let taps = [];
+  return button(parent, { ...box, text: 'TAP TEMPO', tooltip: 'Cliquez en rythme, un clic par temps', onClick: () => {
+    const now = performance.now();
+    if (taps.length && now - taps[taps.length - 1] > 2000) taps = [];
+    taps.push(now);
+    taps = taps.slice(-6);
+    if (taps.length > 1) onTempo(Math.min(240, Math.max(40, Math.round(60000 * (taps.length - 1) / (now - taps[0])))));
+  } });
+}

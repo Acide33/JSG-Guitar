@@ -51,8 +51,9 @@ namespace
     class EngineThread
     {
     public:
-        EngineThread (std::filesystem::path uiFolder, std::filesystem::path dataFolder, std::filesystem::path musicFolder)
-            : ui (std::move (uiFolder)), data (std::move (dataFolder)), music (std::move (musicFolder))
+        EngineThread (std::filesystem::path uiFolder, std::filesystem::path dataFolder, std::filesystem::path musicFolder,
+                      std::filesystem::path documentsFolder)
+            : ui (std::move (uiFolder)), data (std::move (dataFolder)), music (std::move (musicFolder)), documents (std::move (documentsFolder))
         {
             thread = std::thread ([this] { run(); });
         }
@@ -71,7 +72,10 @@ namespace
         void run()
         {
             auto backend = jsg::createAudioBackend();
-            jsg::Host h ({ ui, music, data / "audio.ini", data / "journal.txt" }, *backend);
+            jsg::Host::Paths paths { ui, music, data / "audio.ini", data / "journal.txt" };
+            paths.presets = documents / "JSG Guitar" / "Presets";
+            paths.presetsMarker = data / "presets-recuperes.txt";
+            jsg::Host h (paths, *backend);
             h.revealFolder = reveal;
 
             jsg::Server s;
@@ -101,7 +105,7 @@ namespace
             h.stopAudio();
         }
 
-        std::filesystem::path ui, data, music;
+        std::filesystem::path ui, data, music, documents;
         std::promise<int> portPromise;
         std::future<int> portFuture = portPromise.get_future();
         std::atomic<bool> stopRequested { false };
@@ -193,7 +197,7 @@ namespace
         return;
     }
 
-    engine = std::make_unique<EngineThread> (ui, data, music);
+    engine = std::make_unique<EngineThread> (ui, data, music, userFolder (NSDocumentDirectory));
     const int port = engine->waitForPort();
     if (port == 0)
     {

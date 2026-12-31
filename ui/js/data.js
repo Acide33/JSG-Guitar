@@ -6,6 +6,12 @@
     L'ordre des réglages est celui du moteur (engine/api.cpp) : ne pas le modifier.
 */
 
+import { keyArps } from './arpdata.js';
+import { makeWah, wahStyles } from './wahdata.js';
+import { makeDist, distStyles } from './distdata.js';
+import { makeOrbit, orbitStyles } from './orbitdata.js';
+import { makeGravity, gravityStyles } from './gravitydata.js';
+
 // kind : toggle | choice | knob (0..10) | ranged ; centre : valeur à mi-course (échelle non linéaire)
 const d = (id, name, kind, min, max, def, extra = {}) => ({ id, name, kind, min, max, def, centre: 0, unit: '', inPresets: true, ...extra });
 const toggle = (id, name, def, extra) => d(id, name, 'toggle', 0, 1, def ? 1 : 0, extra);
@@ -154,12 +160,49 @@ export const pedals = [
   { id: 'reverb', name: 'REVERB', category: 'Ambiance', colour: '#3b5cc2', afterAmp: true,
     description: 'Réverbération. MIX : quantité ; SIZE : taille de la pièce ; TONE : brillance.',
     knobs: [k10('MIX', 2.5), k10('SIZE', 5), k10('TONE', 5)] },
+  { id: 'arpeggio', name: 'ARPÈGE', category: 'Modulation', colour: '#c2407f', afterAmp: false,
+    description: "Arpégiateur : jouez une note et laissez-la sonner, la pédale déroule l'accord. ACCORD : notes jouées ; MOTIF : ordre ; TEMPO : croches (tout à gauche : tempo du logiciel musical, dans le plug-in) ; MIX : 10 = arpège seul.",
+    knobs: [
+      { name: 'ACCORD', min: 0, max: 9, def: 1, unit: '', log: false, steps: 10,
+        choices: ['Octave', 'Quinte', 'Majeur', 'Mineur', 'Sus2', 'Sus4', '7', 'Majeur 7', 'Mineur 7', 'Diminué'],
+        // demi-tons, mêmes accords que moteur/pedals.h (dessin de la fenêtre de réglage)
+        notes: [[0, 12], [0, 7, 12], [0, 4, 7, 12], [0, 3, 7, 12], [0, 2, 7, 12], [0, 5, 7, 12], [0, 4, 7, 10, 12], [0, 4, 7, 11, 12], [0, 3, 7, 10, 12], [0, 3, 6, 12]] },
+      { name: 'MOTIF', min: 0, max: 4, def: 0, unit: '', log: false, steps: 5,
+        choices: ['Monte', 'Descend', 'Aller-retour', 'Basse alternée', 'Hasard'] },
+      // 37 à 39 : tempo du logiciel hôte (120 dans la version PC) ; 40 à 240 : BPM, en croches
+      { name: 'TEMPO', min: 37, max: 240, def: 120, unit: 'BPM', log: false, steps: 204,
+        special: { 37: 'SYNC 1/16', 38: 'SYNC triolets', 39: 'SYNC 1/8' } },
+      k10('MIX', 10)] },
+  { id: 'arpeggio2', name: 'ARPÈGE 2', category: 'Modulation', colour: '#6a4fd0', afterAmp: false, data: 'arps',
+    description: "Reconnaît la note jouée et lance l'arpège réglé pour cette note : 12 arpèges à dessiner dans la fenêtre de réglage. SON : guitare ou instrument ; NIVEAU : volume de l'arpège ; MIX : 5 = guitare et arpège.",
+    knobs: [
+      { name: 'SON', min: 0, max: 4, def: 1, unit: '', log: false, steps: 5, choices: ['Guitare', 'Harpe', 'Cloche', 'Synthé', 'Orgue'] },
+      // 39 : tempo du logiciel hôte (120 dans la version PC) ; 40 à 240 : BPM
+      { name: 'TEMPO', min: 39, max: 240, def: 120, unit: 'BPM', log: false, steps: 202, special: { 39: 'SYNC' } },
+      k10('NIVEAU', 5), k10('MIX', 5)] },
+  { id: 'autowah', name: 'WAH AUTO', category: 'Modulation', colour: '#c9721c', afterAmp: false, data: 'wah',
+    description: "Wah automatique : plus vous jouez fort, plus elle s'ouvre, et elle s'adapte à votre niveau. SENS : sensibilité ; POS : position quand elle est verrouillée ; MIX : 10 = wah seule ; cadenas : bloque la pédale sur POS.",
+    knobs: [k10('SENS', 5), k10('POS', 5), k10('MIX', 10),
+      { name: 'VERROU', min: 0, max: 1, def: 0, unit: '', log: false, steps: 2, choices: ['Libre', 'Verrouillée'], button: 'lock' }] },   // le cadenas
+  { id: 'karamel', name: 'KARAMEL', category: 'Saturation', colour: '#a5561b', afterAmp: false, data: 'dist',
+    description: "Distorsion maison : le son s'épanouit pendant que la note tient, le grave reste serré, et le toucher commande la saturation. DRIVE ; TONE ; LEVEL ; BOOST pour les solos. EQ 5 bandes et réglages fins dans la fenêtre.",
+    knobs: [k10('DRIVE', 5), k10('TONE', 6), k10('LEVEL', 5),
+      { name: 'BOOST', min: 0, max: 1, def: 0, unit: '', log: false, steps: 2, choices: ['Éteint', 'Allumé'], button: 'boost' }] },
+  { id: 'orbite', name: 'ORBITE', category: 'Ambiance', colour: '#1d3f8f', afterAmp: true, data: 'orbit',
+    description: "La pédale du futur : elle capture la guitare et la reconstruit en fragments, entre quatre mondes (nuage, cristal, abysse, machine). X et Y : place du point ; MIX : 5 = guitare et effet ; GEL : fige l'instant pour jouer par-dessus.",
+    knobs: [k10('X', 5), k10('Y', 5), k10('MIX', 5),
+      { name: 'GEL', min: 0, max: 1, def: 0, unit: '', log: false, steps: 2, choices: ['Libre', 'Gelé'], button: 'freeze' }] },
+  { id: 'gravite', name: 'GRAVITÉ', category: 'Octaves', colour: '#0f7f78', afterAmp: false, data: 'gravity',
+    description: "L'octaveur du futur : octaves polyphoniques (les accords restent des accords), quinte, grave qui suit la note de basse. GRAVE, AIGU, MIX ; SAUT : toute la guitare décolle ou plonge en glissant.",
+    knobs: [k10('GRAVE', 5), k10('AIGU', 5), k10('MIX', 5),
+      { name: 'SAUT', min: 0, max: 1, def: 0, unit: '', log: false, steps: 2, choices: ['Au sol', 'En l’air'], button: 'jump' }] },
 ];
 
 export const pedalIndex = Object.fromEntries(pedals.map((p, i) => [p.id, i]));
 
 export const knobToReal = (k, pos) => {
   pos = Math.min(1, Math.max(0, pos));
+  if (k.steps > 1) return k.min + Math.round(pos * (k.steps - 1));   // sélecteur cranté
   return k.log ? k.min * Math.pow(k.max / k.min, pos) : k.min + (k.max - k.min) * pos;
 };
 export const knobToPosition = (k, v) => {
@@ -168,7 +211,9 @@ export const knobToPosition = (k, v) => {
 };
 export const knobFormat = (k, pos) => {
   const v = knobToReal(k, pos);
-  const decimals = k.unit === 'ms' ? 0 : k.unit === 'Hz' ? 2 : 1;
+  if (k.choices) return k.choices[v] ?? '';
+  if (k.special?.[v]) return k.special[v];
+  const decimals = k.unit === 'ms' || k.unit === 'BPM' ? 0 : k.unit === 'Hz' ? 2 : 1;
   return num(v, decimals) + (k.unit ? ' ' + k.unit : '');
 };
 
@@ -206,6 +251,49 @@ export const factoryPresets = [
   { name: '10 - Solo Delay',
     settings: { channel: 2, gain: 7.5, mid: 6.5, treble: 5.5, eqOn: 1, eq3: 2, eq4: 1.5 },
     pedals: [[0, 'gate', [-55, 80]], [1, 'screamer', [4, 5, 5]], [8, 'delay', [430, 4, 4]], [9, 'reverb', [3.5, 6.5, 5]]] },
+  { name: '16 - Arpège Clean',
+    settings: { channel: 0, gain: 4.5, treble: 6, presence: 5.5, master: 8, cabType: 2, micType: 4 },
+    pedals: [[0, 'compressor', [5, 10, 5]], [1, 'arpeggio', [3, 2, 120, 10]], [8, 'delay', [375, 3, 3]], [9, 'reverb', [4, 6, 5]]] },
+  { name: '17 - Arpège 2 en Do majeur',
+    settings: { channel: 0, gain: 4, treble: 5.5, presence: 5, master: 8, cabType: 2, micType: 4 },
+    pedals: [[0, 'arpeggio2', [1, 110, 5, 5]], [8, 'delay', [409, 3, 2.5]], [9, 'reverb', [4, 6, 5]]] },
+  { name: '18 - Arpège 2 Synthé La mineur',
+    settings: { channel: 0, gain: 4.5, treble: 5, master: 8, cabType: 2, micType: 4 },
+    pedals: [[0, 'arpeggio2', [3, 120, 5, 6], () => keyArps(9, true, 2, 3)], [8, 'delay', [375, 4, 3.5]], [9, 'reverb', [5, 7, 5]]] },
+  { name: '19 - Wah auto Funk',
+    settings: { channel: 0, gain: 5, bright: 1, bass: 4.5, treble: 6, master: 8.5, cabType: 3, micType: 0 },
+    pedals: [[0, 'autowah', [6, 5, 10, 0], () => makeWah(wahStyles[1][1])], [1, 'compressor', [4, 15, 5]],   // wah d'abord : le compresseur écrase les nuances
+      [8, 'reverb', [1.5, 5, 5]]] },
+  { name: '20 - Wah auto Solo',
+    settings: { channel: 2, gain: 6.5, bass: 5, mid: 6, treble: 5.5, presence: 5.5 },
+    pedals: [[0, 'gate', [-55, 80]], [1, 'autowah', [5, 6, 10, 0], () => makeWah(wahStyles[2][1])], [8, 'delay', [400, 3, 3]], [9, 'reverb', [2.5, 5, 5]]] },
+  { name: '21 - Karamel Riff',
+    settings: { channel: 0, gain: 4, bass: 5, mid: 5.5, treble: 5.5, master: 8, cabType: 0, micType: 2 },
+    pedals: [[0, 'karamel', [6.5, 6, 5, 0], () => makeDist(distStyles[1][1])], [8, 'reverb', [1, 4, 5]]] },
+  { name: '22 - Karamel Solo',
+    settings: { channel: 0, gain: 4.5, bass: 5, mid: 6, treble: 5.5, master: 8, cabType: 1, micType: 2 },
+    pedals: [[0, 'karamel', [6.5, 6, 5, 1], () => makeDist(distStyles[2][1])], [8, 'delay', [420, 3.5, 3.5]], [9, 'reverb', [3, 6, 5]]] },
+  { name: '23 - Karamel Cosmos',
+    settings: { channel: 0, gain: 4, bass: 5.5, mid: 5, treble: 5, master: 8, cabType: 4, micType: 1 },
+    pedals: [[0, 'karamel', [6, 5, 5, 0], () => makeDist(distStyles[5][1])], [8, 'delay', [500, 4.5, 4]], [9, 'reverb', [4, 8, 5]]] },
+  { name: '24 - Orbite Nuage infini',
+    settings: { channel: 0, gain: 4, treble: 5.5, presence: 5, master: 8, cabType: 2, micType: 4 },
+    pedals: [[0, 'compressor', [5, 15, 5]], [8, 'orbite', [1.5, 8.5, 5, 0], () => makeOrbit(orbitStyles[1][1])]] },
+  { name: '25 - Orbite Cristal',
+    settings: { channel: 0, gain: 4, treble: 5, presence: 5, master: 8, cabType: 2, micType: 4 },
+    pedals: [[8, 'orbite', [8.5, 8.5, 4.5, 0], () => makeOrbit(orbitStyles[2][1])]] },
+  { name: '26 - Orbite Robot',
+    settings: { channel: 1, gain: 4.5, treble: 5.5, master: 7, cabType: 3, micType: 0 },
+    pedals: [[8, 'orbite', [8, 2, 5, 0], () => makeOrbit(orbitStyles[4][1])]] },
+  { name: '27 - Gravité Bassiste fantôme',
+    settings: { channel: 0, gain: 4.5, bass: 5.5, treble: 5.5, master: 8, cabType: 0, micType: 2 },
+    pedals: [[0, 'gravite', [6, 5, 5, 0], () => makeGravity(gravityStyles[1][1])], [8, 'reverb', [1.5, 5, 5]]] },
+  { name: '28 - Gravité Orgue',
+    settings: { channel: 0, gain: 3.5, treble: 5, master: 8, cabType: 2, micType: 4 },
+    pedals: [[8, 'gravite', [5, 5, 7.5, 0], () => makeGravity(gravityStyles[2][1])], [9, 'reverb', [4.5, 8, 5]]] },
+  { name: '29 - Gravité Décollage',
+    settings: { channel: 2, gain: 6, mid: 6, treble: 5.5, presence: 5.5 },
+    pedals: [[0, 'gravite', [4, 4, 4, 0], () => makeGravity({ ...gravityStyles[6][1], down1: 0, up1: 0 })], [8, 'delay', [420, 3.5, 3]], [9, 'reverb', [2.5, 5, 5]]] },
   { name: '11 - Basse Clean DI',
     settings: { instrument: 1, channel: 0, gain: 5, bass: 5.5, mid: 5, treble: 5, bassCab: 1, micType: 3, diBlend: 6, lowCut: 25, roomOn: 0,
                 compOn: 1, compLevel: 4, compAttack: 20 }, pedals: [] },

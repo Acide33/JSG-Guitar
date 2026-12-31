@@ -15,7 +15,7 @@
 
 #define AppName      "JSG Guitar"
 #ifndef AppVersion
-  #define AppVersion "0.1.0"
+  #define AppVersion "0.2.0"
 #endif
 #define AppPublisher "Jérôme Soler Group"
 #define AppURL       "https://jeromesolergroup.com"
@@ -57,6 +57,11 @@ WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
 CloseApplications=yes
+; Signature Certum (signer_installateur.bat) : installateur et désinstalleur
+#ifdef SignerCertum
+SignTool=certum
+SignedUninstaller=yes
+#endif
 
 [Languages]
 Name: "fr"; MessagesFile: "compiler:Languages\French.isl"

@@ -31,6 +31,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstring>
+#include <cstdio>
 #include <thread>
 #include <xmmintrin.h>
 
@@ -219,11 +220,39 @@ public:
 
         const int rate = output.format.rate;
 
-        // Taille des blocs
-        if (! initialise (output, exclusive, config.bufferFrames, error)) { closeAll(); return false; }
-        if (withInput && ! initialise (input, exclusive, (int) output.bufferFrames, error)) { closeAll(); return false; }
+        // Taille des blocs. En exclusif, certaines cartes (Roland Quad-Capture…) acceptent une petite
+        // période mais ne réclament le son que toutes les 10 ms : la sortie manquerait alors de son
+        // (« son de l'espace »). On mesure d'abord le rythme réel de la sortie ; s'il est trop lent,
+        // la sortie prend la taille de paquet que la carte suit vraiment, et le moteur garde ses petits blocs.
+        int engineFrames = config.bufferFrames, outputFrames = config.bufferFrames;
+        paceNote.clear();
+        if (exclusive)
+        {
+            UINT32 tried = 0;
+            double gapMs = 0.0;
+            const double pace = measureRenderPace (config.bufferFrames, tried, gapMs);
+            if (tried > 0) engineFrames = outputFrames = (int) tried;
+            if (pace > 0.0 && pace < 0.85)
+            {
+                // Rythme réel de la carte, avec de la marge : elle se réveille parfois avec deux
+                // paquets de retard, et le tampon de sortie (2 paquets) doit couvrir ce retard.
+                const int byPace = (int) std::ceil (tried / pace * 1.12);
+                const int byGap = (int) std::ceil (gapMs / 1000.0 * output.format.rate / 2.0 * 1.15);
+                outputFrames = std::max (byPace, byGap);
+                UINT32 tried2 = 0;
+                double gapMs2 = 0.0;
+                const double pace2 = measureRenderPace (outputFrames, tried2, gapMs2);
+                if (tried2 > 0) outputFrames = (int) tried2;
+                paceNote = ", sortie par paquets de " + std::to_string (outputFrames) + " (la carte ne suit pas "
+                         + std::to_string (tried) + " : servie à " + std::to_string ((int) std::lround (pace * 100))
+                         + " %, puis " + std::to_string ((int) std::lround (pace2 * 100)) + " %)";
+            }
+        }
 
-        block = exclusive ? (int) output.bufferFrames : std::max (32, (int) sharedPeriodFrames);
+        if (! initialise (output, exclusive, outputFrames, error)) { closeAll(); return false; }
+        if (withInput && ! initialise (input, exclusive, exclusive ? engineFrames : (int) output.bufferFrames, error)) { closeAll(); return false; }
+
+        block = exclusive ? (int) std::min<UINT32> (output.bufferFrames, (UINT32) std::max (32, engineFrames)) : std::max (32, (int) sharedPeriodFrames);
         block = std::min (block, 1024);
 
         renderEvent = CreateEventW (nullptr, FALSE, FALSE, nullptr);
@@ -253,14 +282,19 @@ public:
         info.outputChannels = output.format.channels;
         const UINT32 queued = exclusive ? output.bufferFrames : std::min<UINT32> (output.bufferFrames, (UINT32) block * 2);
         info.outputLatencyMs = 1000.0 * queued / rate + outLatency / 10000.0;
-        info.inputLatencyMs = withInput ? 1000.0 * block / rate + inLatency / 10000.0 : 0.0;
+        // En exclusif, l'entrée peut avoir une période plus longue que la sortie (certaines cartes
+        // n'acceptent pas moins de 10 ms en entrée) : elle arrive alors par gros paquets.
+        inputPeriod = withInput && exclusive ? (int) input.bufferFrames : 0;
+        info.inputLatencyMs = withInput ? 1000.0 * std::max (block, inputPeriod) / rate + inLatency / 10000.0 : 0.0;
         info.inputName = withInput ? input.name : "(aucune entrée)";
         info.outputName = output.name;
-        info.format = output.format.describe() + (withInput ? " / entrée " + input.format.describe() : "");
+        info.format = output.format.describe() + (withInput ? " / entrée " + input.format.describe() : "")
+                    + (inputPeriod > block ? ", entrée par paquets de " + std::to_string (inputPeriod) : "") + paceNote;
 
         sampleRate = rate;
+        expectedGapFrames = exclusive ? (int) output.bufferFrames : block;
         prepare (rate, block);
-        inputFifo.assign ((size_t) block * 16 * 2, 0.0f);
+        inputFifo.assign ((size_t) std::max (block * 16, std::max (inputPeriod * 8, 16384)) * 2, 0.0f);
         inCount = 0;
         outputFifo.assign ((size_t) block * 16 * 2, 0.0f);
         outCount = 0;
@@ -464,6 +498,61 @@ private:
         return true;
     }
 
+    /** Ouvre la sortie en exclusif pendant 0,3 s avec du silence et mesure la part du son réellement
+        réclamée par la carte (1 = elle suit la période demandée). `frames` reçoit la période obtenue. */
+    double measureRenderPace (int wantedFrames, UINT32& frames, double& longestGapMs)
+    {
+        frames = 0;
+        longestGapMs = 0.0;
+        Endpoint probe;
+        probe.device = output.device;
+        probe.device->AddRef();
+        probe.format = output.format;
+        probe.validBits = output.validBits;
+        probe.name = output.name;
+        double pace = 0.0;
+        std::string error;
+        if (SUCCEEDED (probe.device->Activate (__uuidof (IAudioClient), CLSCTX_ALL, nullptr, (void**) &probe.client))
+            && initialise (probe, true, wantedFrames, error))
+        {
+            frames = probe.bufferFrames;
+            IAudioRenderClient* probeRender = nullptr;
+            HANDLE event = CreateEventW (nullptr, FALSE, FALSE, nullptr);
+            if (event != nullptr && SUCCEEDED (probe.client->SetEventHandle (event))
+                && SUCCEEDED (probe.client->GetService (__uuidof (IAudioRenderClient), (void**) &probeRender)))
+            {
+                BYTE* data = nullptr;
+                if (SUCCEEDED (probeRender->GetBuffer (frames, &data))) probeRender->ReleaseBuffer (frames, AUDCLNT_BUFFERFLAGS_SILENT);
+                if (SUCCEEDED (probe.client->Start()))
+                {
+                    LARGE_INTEGER qpf {}, first {}, now {}, previous {};
+                    QueryPerformanceFrequency (&qpf);
+                    long long written = 0;
+                    int events = 0;
+                    for (;;)
+                    {
+                        if (WaitForSingleObject (event, 200) != WAIT_OBJECT_0) break;
+                        QueryPerformanceCounter (&now);
+                        if (events >= 3) longestGapMs = std::max (longestGapMs, 1000.0 * (double) (now.QuadPart - previous.QuadPart) / (double) qpf.QuadPart);
+                        previous = now;
+                        if (FAILED (probeRender->GetBuffer (frames, &data))) break;
+                        probeRender->ReleaseBuffer (frames, AUDCLNT_BUFFERFLAGS_SILENT);
+                        if (events++ == 2) first = now;            // les premiers réveils ne comptent pas
+                        else if (events > 3) written += frames;
+                        if (events > 3 && (now.QuadPart - first.QuadPart) > qpf.QuadPart / 2) break;
+                    }
+                    const double seconds = (double) (now.QuadPart - first.QuadPart) / (double) qpf.QuadPart;
+                    if (events > 6 && seconds > 0.05) pace = std::min (1.0, written / (seconds * probe.format.rate));
+                    probe.client->Stop();
+                }
+            }
+            release (probeRender);
+            if (event != nullptr) CloseHandle (event);
+        }
+        probe.close();
+        return pace;
+    }
+
     void closeAll()
     {
         release (render);
@@ -493,7 +582,7 @@ private:
         for (size_t c = 0; c < nOut; ++c) outs[c] = outBlock.data() + c * (size_t) block;
 
         outputFifo.assign ((size_t) std::max<UINT32> (output.bufferFrames, (UINT32) block * 4) * 2 * nOut, 0.0f);
-        const size_t maxIn = (size_t) block * 8;   // au-delà : l'entrée a beaucoup trop d'avance, on jette
+        maxPacket.store (inputPeriod);
 
         // Partagé : on ne remplit pas tout le tampon de Windows, seulement deux périodes (moins de latence)
         const UINT32 sharedTarget = std::min<UINT32> (output.bufferFrames, (UINT32) block * 2);
@@ -508,11 +597,18 @@ private:
         int waitMisses = 0;
 
         // File d'entrée gardée au minimum : ce qui reste après chaque passage est surveillé, et l'excédent jeté
-        size_t margin = 0, minLeft = SIZE_MAX, windowFrames = 0, warmup = (size_t) sampleRate / 4;
+        // Marge de départ : si l'entrée arrive par paquets plus gros qu'un bloc, il faut d'emblée
+        // garder de quoi tenir jusqu'au paquet suivant (sinon trous dans le son, « son de l'espace »)
+        size_t margin = inputPeriod > block ? (size_t) (inputPeriod - block / 2) : 0, minLeft = SIZE_MAX, windowFrames = 0, warmup = (size_t) sampleRate / 4;
         size_t windowLength = (size_t) sampleRate / 4;    // premier réglage rapide, puis toutes les 2 s
         bool underrunInWindow = false;
         queueFrames.store (0);
         glitches.store (0);
+        renderedFrames.store (0); capturedFrames.store (0); longestGapUs.store (0);
+        LARGE_INTEGER startTime {}, lastRender {};
+        QueryPerformanceCounter (&startTime);
+        lastRender = startTime;
+        startTicks.store (startTime.QuadPart);
 
         HANDLE events[2] = { renderEvent, captureEvent };
         const DWORD numEvents = capture != nullptr ? 2 : 1;
@@ -523,9 +619,19 @@ private:
             if (w == WAIT_TIMEOUT) continue;
 
             // Entrée : tout ce qui est arrivé va dans la file
-            if (capture != nullptr) readCapture (maxIn);
+            if (capture != nullptr) readCapture();
 
             if (w != WAIT_OBJECT_0) continue;   // réveil par l'entrée seulement
+
+            // Diagnostic : écart entre deux réveils de la sortie
+            {
+                LARGE_INTEGER now {};
+                QueryPerformanceCounter (&now);
+                const int gapUs = (int) ((now.QuadPart - lastRender.QuadPart) * 1000000 / qpf.QuadPart);
+                lastRender = now;
+                if (renderedFrames.load (std::memory_order_relaxed) > (long long) sampleRate && gapUs > longestGapUs.load (std::memory_order_relaxed))
+                    longestGapUs.store (gapUs, std::memory_order_relaxed);
+            }
 
             // Sortie : combien d'échantillons demande-t-elle ?
             UINT32 frames = output.bufferFrames;
@@ -547,7 +653,7 @@ private:
                 const LONGLONG deadline = now.QuadPart + waitTicks;
                 while (inCount < need)
                 {
-                    readCapture (maxIn);
+                    readCapture();
                     if (inCount >= need) break;
                     QueryPerformanceCounter (&now);
                     if (now.QuadPart >= deadline) break;
@@ -564,7 +670,11 @@ private:
                 {
                     // L'entrée n'a pas suivi : on garde dorénavant un peu d'avance
                     underrunInWindow = true;
-                    margin = std::min (margin + (size_t) block / 2, (size_t) block * 2);
+                    // La marge peut monter jusqu'à un paquet d'entrée complet plus un bloc
+                    const size_t packet = (size_t) maxPacket.load (std::memory_order_relaxed);
+                    const size_t cap = std::max ((size_t) block * 2, packet + (size_t) block);
+                    const size_t atLeast = packet > (size_t) block ? packet - (size_t) block / 2 : 0;
+                    margin = std::min (cap, std::max (margin + (size_t) block / 2, atLeast));
                     glitches.fetch_add (1);
                 }
 
@@ -595,6 +705,7 @@ private:
                 for (int c = 0; c < outChannels; ++c)
                     output.format.write (data + ((size_t) i * nOut + (size_t) c) * (size_t) bytes, outputFifo[(size_t) i * nOut + (size_t) c]);
             render->ReleaseBuffer (frames, 0);
+            renderedFrames.fetch_add (frames, std::memory_order_relaxed);
 
             std::memmove (outputFifo.data(), outputFifo.data() + (size_t) frames * nOut, (outCount - frames) * nOut * sizeof (float));
             outCount -= frames;
@@ -637,7 +748,7 @@ private:
         inCount -= d;
     }
 
-    void readCapture (size_t maxIn)
+    void readCapture()
     {
         UINT32 packet = 0;
         while (SUCCEEDED (capture->GetNextPacketSize (&packet)) && packet > 0)
@@ -660,13 +771,36 @@ private:
                 ++inCount;
             }
             capture->ReleaseBuffer (frames);
+            capturedFrames.fetch_add (frames, std::memory_order_relaxed);
+            if ((int) frames > maxPacket.load (std::memory_order_relaxed)) maxPacket.store ((int) frames, std::memory_order_relaxed);
 
+            // Au-delà : l'entrée a beaucoup trop d'avance, on jette
+            const size_t maxIn = std::max ((size_t) block * 8, (size_t) maxPacket.load (std::memory_order_relaxed) * 3 + (size_t) block);
             if (inCount > maxIn) dropInput (inCount - (size_t) block);   // l'entrée a pris beaucoup d'avance : on rattrape
         }
     }
 
     double inputQueueMs() const override { return sampleRate > 0 ? 1000.0 * queueFrames.load() / sampleRate : 0.0; }
     int glitchCount() const override { return glitches.load(); }
+    int inputPacketFrames() const override { return maxPacket.load(); }
+
+    std::string diagnostics() const override
+    {
+        LARGE_INTEGER now {}, qpf {};
+        QueryPerformanceCounter (&now);
+        QueryPerformanceFrequency (&qpf);
+        const double seconds = (double) (now.QuadPart - startTicks.load()) / (double) qpf.QuadPart;
+        if (seconds < 1.0 || sampleRate <= 0) return {};
+        const double expected = seconds * sampleRate;
+        auto pct = [&] (long long n) { return std::to_string ((int) std::lround (100.0 * (double) n / expected)); };
+        std::string s = "sortie servie à " + pct (renderedFrames.load()) + " %";
+        if (capture != nullptr) s += ", entrée reçue à " + pct (capturedFrames.load()) + " %";
+        char text[128];
+        std::snprintf (text, sizeof (text), ", plus long réveil %.1f ms (attendu %.1f ms), sur %d s",
+                       longestGapUs.load() / 1000.0, 1000.0 * expectedGapFrames / sampleRate, (int) seconds);
+        s += text;
+        return s;
+    }
 
     IMMDeviceEnumerator* enumerator = nullptr;
     Endpoint input, output;
@@ -677,12 +811,15 @@ private:
 
     std::thread audioThread;
     std::atomic<bool> running { false };
-    int block = 128, inChannels = 0, outChannels = 2, sampleRate = 48000;
-    std::atomic<int> queueFrames { 0 }, glitches { 0 };
+    int block = 128, inChannels = 0, outChannels = 2, sampleRate = 48000, inputPeriod = 0;
+    std::string paceNote;
+    int expectedGapFrames = 128;
+    std::atomic<int> queueFrames { 0 }, glitches { 0 }, maxPacket { 0 }, longestGapUs { 0 };
+    std::atomic<long long> renderedFrames { 0 }, capturedFrames { 0 }, startTicks { 0 };
     std::vector<float> inputFifo, outputFifo;
     size_t inCount = 0, outCount = 0;
 };
 
-std::unique_ptr<AudioBackend> createAudioBackend() { return std::make_unique<WasapiBackend>(); }
+std::unique_ptr<AudioBackend> createWasapiBackend() { return std::make_unique<WasapiBackend>(); }
 
 } // namespace jsg

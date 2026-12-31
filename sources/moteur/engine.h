@@ -52,6 +52,7 @@ struct EngineParams
     bool  eqOn = false;
     std::array<float, 5> eqDb { 0.0f, 0.0f, 0.0f, 0.0f, 0.0f };
     float outputDb = 0.0f;
+    double hostTempo = 0.0;            // BPM du logiciel hôte (0 : inconnu)
     RackState rack;
     std::array<SlotState, numSlots> slots;
 };
@@ -556,6 +557,9 @@ public:
     int   tunerCount = 0;
 
     /** Vrai si l'emplacement contient une pédale dont le son est actif (pour les témoins). */
+    /** Réglages supplémentaires d'un emplacement (fil audio, aucune allocation). */
+    void setSlotData (int index, const SlotData& d) noexcept { if (index >= 0 && index < numSlots) slotData[(size_t) index] = d; }
+    int  slotActivity (int index) const noexcept   { const auto& s = slots[(size_t) index]; return s.running && s.current != nullptr ? s.current->activity() : -1; }
     bool isSlotRunning (int index) const noexcept { return slots[(size_t) index].running; }
 
 private:
@@ -693,6 +697,8 @@ private:
             for (int k = 0; k < maxPedalKnobs; ++k)
                 real[k] = ranges[(size_t) k].toReal (state.knobs[(size_t) k]);
 
+            pedal->setHostTempo (p.hostTempo);
+            pedal->setData (slotData[(size_t) index]);
             runPedal (*pedal, slot.mix, target, real, l, r, n);
             slot.running = true;
             any = true;
@@ -966,6 +972,7 @@ private:
     Biquad lowCut, highCut;
 
     std::array<Slot, numSlots> slots;
+    std::array<SlotData, numSlots> slotData;
     std::array<RackUnit, numRackUnits> rack;
     std::vector<float> dry, workLeft, workRight, slotDryLeft, slotDryRight;
 

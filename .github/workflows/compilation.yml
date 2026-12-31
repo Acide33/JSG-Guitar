@@ -4,8 +4,9 @@
 #   - Windows : JSG Guitar Setup.exe (logiciel + plug-in VST3)
 #   - Linux : vérification des parties communes (version de test)
 # Les fichiers produits sont dans l'onglet « Actions » (rubrique Artifacts) de chaque compilation.
-# Avec une étiquette v0.1.0, v0.2.0… ils sont aussi joints à une « Release » (et signés par SignPath une fois
-# le projet accepté : secret SIGNPATH_API_TOKEN, variable SIGNPATH_ORGANIZATION_ID, voir .signpath/LISEZMOI.md).
+# Avec une étiquette v0.2.0, v0.3.0… un BROUILLON de « Release » est préparé, sans fichier : l'auteur signe l'installateur
+# avec son certificat Certum (CODE_SIGNING.md), l'ajoute au brouillon et le publie. Rien de non signé n'est donc publié.
+# (Signature automatique par SignPath, si le projet y est accepté un jour : voir .signpath/LISEZMOI.md.)
 #
 # Signature Apple (facultative) : secrets du dépôt (Settings > Secrets and variables > Actions)
 #   MACOS_CERTIFICATE           certificat « Developer ID Application » exporté en .p12, encodé en base64
@@ -86,6 +87,20 @@ jobs:
         with:
           name: JSG-Guitar-Windows
           path: installateur/sortie/JSG Guitar Setup.exe
+          if-no-files-found: error
+
+      # De quoi signer avec le certificat Certum sur le PC de l'auteur : installateur/signer_installateur.bat
+      - name: Fichiers à signer (Certum)
+        if: env.SIGNER != 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: a-signer-certum
+          path: |
+            installateur/fichiers
+            installateur/JSGGuitar.iss
+            installateur/*.txt
+            installateur/signer_installateur.bat
+            sources/res/jsg.ico
           if-no-files-found: error
 
       # --- Avec signature SignPath : logiciel et plug-in, puis installateur ---
@@ -197,13 +212,14 @@ jobs:
         with:
           pattern: JSG-Guitar-*
           path: fichiers
-      # Préversion : installateur Windows seulement. Le .dmg Mac sera ajouté quand il aura été essayé sur un Mac
+      # Le .dmg Mac sera ajouté quand il aura été essayé sur un Mac
       # (variable du dépôt JSG_PUBLIER_MAC = true pour l'inclure).
       - uses: softprops/action-gh-release@v3
         with:
           name: JSG Guitar ${{ github.ref_name }}
+          draft: true
           prerelease: ${{ vars.JSG_PRERELEASE != 'false' }}
           body_path: installateur/NOTES-VERSION.md
           files: |
-            fichiers/JSG-Guitar-Windows/JSG Guitar Setup.exe
+            ${{ vars.SIGNPATH_ORGANIZATION_ID != '' && 'fichiers/JSG-Guitar-Windows/JSG Guitar Setup.exe' || '' }}
             ${{ vars.JSG_PUBLIER_MAC == 'true' && 'fichiers/JSG-Guitar-Mac/JSG Guitar.dmg' || '' }}
