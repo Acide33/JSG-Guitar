@@ -18,9 +18,9 @@ Les fichiers Windows publiés dans les [Releases](https://github.com/Acide33/JSG
 
 ## Comment c'est signé
 
-1. Le logiciel et le plug-in sont compilés par GitHub Actions, à partir du code de ce dépôt
-   ([.github/workflows/compilation.yml](.github/workflows/compilation.yml)).
-2. L'auteur télécharge le résultat (`a-signer-certum`) et lance `installateur/signer_installateur.bat` sur son PC :
+1. Le logiciel et le plug-in sont compilés à partir du code de ce dépôt, par GitHub Actions
+   ([.github/workflows/compilation.yml](.github/workflows/compilation.yml)) ou par l'auteur.
+2. L'auteur récupère le résultat (`a-signer-certum` pour GitHub Actions) et lance `installateur/signer_installateur.bat` sur son PC :
    le script signe le logiciel et le plug-in, fabrique l'installateur, puis le signe à son tour.
 3. La clé privée reste dans le service cloud de Certum (SimplySign). Elle n'est ni sur GitHub ni sur un ordinateur,
    et chaque séance de signature demande un code à usage unique.
