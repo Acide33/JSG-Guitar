@@ -8,9 +8,10 @@ JSG Guitar est un logiciel libre (licence GPLv3, voir LICENSE ; images sous
 licence CC BY-SA 4.0, nom et logo réservés : voir LICENCE-CONTENUS.md).
 Il ne transmet aucune information sur Internet.
 
-PLAYBACKS JSG : les 8 morceaux du groupe sans la guitare forment un pack
-gratuit à part (licence CC BY-NC 4.0), sur jeromesolergroup.com. Copiez son
-dossier « playbacks » dans Musique\JSG Guitar, puis relancez.
+PLAYBACKS JSG : les 8 morceaux du groupe sans la guitare (licence CC BY-NC 4.0)
+s'installent avec le logiciel si vous cochez « Playbacks JSG » dans
+l'installateur. Ils existent aussi en pack gratuit sur jeromesolergroup.com :
+copiez alors son dossier « playbacks » dans Musique\JSG Guitar, puis relancez.
 
 
 LANCER
@@ -74,7 +75,7 @@ dans les réglages ; augmentez le tampon d'un cran.
 
 CE QUI CHANGE PAR RAPPORT À LA VERSION NAVIGATEUR
 -------------------------------------------------
-Lecteur : les 8 playbacks JSG sans guitare (pack à télécharger), et trois volumes : le morceau, la
+Lecteur : les 8 playbacks JSG sans guitare, et trois volumes : le morceau, la
 guitare (pour l'équilibrer avec le morceau) et le volume général (l'ensemble).
 Double-clic sur un curseur : valeur de départ. Ces volumes restent actifs
 sur toutes les pages : si le son semble faible, vérifiez le volume général.

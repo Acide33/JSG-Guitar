@@ -26,10 +26,10 @@ Si vous publiez une version modifiée (fork) :
 
 Redistribuer la version officielle **non modifiée**, sous son nom, est bien sûr autorisé.
 
-## 3. Playbacks JSG : pack séparé
+## 3. Playbacks JSG
 
-Les playbacks « JSG - … (sans guitare) » ne sont pas inclus dans ce dépôt ni dans l'installateur publié ici.
-Le Jérôme Soler Group les partage à part, dans le pack gratuit « JSG Playbacks », sous licence
+Les playbacks « JSG - … (sans guitare) » ne sont pas inclus dans ce dépôt. Le Jérôme Soler Group
+les partage dans l'installateur Windows (composant facultatif) et dans le pack gratuit « JSG Playbacks », sous licence
 Creative Commons Attribution - Pas d'utilisation commerciale 4.0 (CC BY-NC 4.0).
 
 ## Contact

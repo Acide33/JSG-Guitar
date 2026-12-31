@@ -74,10 +74,10 @@ Name: "perso";    Description: "Personnalisée"; Flags: iscustom
 
 [Components]
 Name: "app";  Description: "JSG Guitar — le logiciel (ampli, pédales, lecteur, enregistrement)"; Types: complete logiciel perso
-Name: "vst3"; Description: "Plug-in VST3 — pour Reaper, Cubase, Studio One, FL Studio, Ableton Live…"; Types: complete plugin perso
 #if AvecPlaybacks
 Name: "app\playbacks"; Description: "Playbacks JSG — 8 morceaux du groupe sans la guitare (licence CC BY-NC 4.0)"; Types: complete logiciel perso
 #endif
+Name: "vst3"; Description: "Plug-in VST3 — pour Reaper, Cubase, Studio One, FL Studio, Ableton Live…"; Types: complete plugin perso
 
 [Tasks]
 Name: "bureau"; Description: "Créer un raccourci sur le Bureau"; Components: app
@@ -96,7 +96,7 @@ Source: "{#Fichiers}\vst3\JSG Guitar.vst3\desktop.ini"; DestDir: "{commoncf64}\V
 Source: "{#Fichiers}\docs\*"; DestDir: "{app}"; Flags: ignoreversion
 #if AvecPlaybacks
 ; Les playbacks JSG (licence CC BY-NC 4.0)
-Source: "{#Fichiers}\playbacks\*.mp3"; DestDir: "{app}\ui\playbacks"; Components: app\playbacks; Flags: ignoreversion
+Source: "{#Fichiers}\playbacks\*.mp3"; DestDir: "{app}\ui\playbacks"; Components: app\playbacks; Flags: ignoreversion nocompression
 Source: "{#Fichiers}\playbacks\LICENCE.txt"; DestDir: "{app}"; DestName: "LICENCE-PLAYBACKS.txt"; Components: app\playbacks; Flags: ignoreversion skipifsourcedoesntexist
 #endif
 

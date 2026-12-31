@@ -14,7 +14,7 @@ CE QUI VA ÊTRE INSTALLÉ (chaque partie peut être décochée à l'étape suiva
 - Le plug-in VST3, dans C:\Program Files\Common Files\VST3, pour votre logiciel
   musical (relancez ensuite sa recherche de plug-ins).
 - Les playbacks JSG, si cette version de l'installateur les contient : 8 morceaux
-  du groupe sans la guitare.
+  du groupe sans la guitare, à jouer dans la page LECTEUR.
 
 LICENCES
 - JSG Guitar est un logiciel libre et gratuit, sous licence GNU GPL version 3 :

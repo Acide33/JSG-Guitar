@@ -18,10 +18,9 @@
 - **Fichiers signés** : éditeur « Open Source Developer JEROME SOLER ».
 
 ### Télécharger
-- **Windows 10 / 11 (64 bits)** : `JSG.Guitar.Setup.exe` ci-dessous. Il installe au choix le logiciel et le plug-in VST3.
+- **Windows 10 / 11 (64 bits)** : `JSG.Guitar.Setup.exe` ci-dessous. Il installe au choix le logiciel, le plug-in VST3
+  et les 8 playbacks JSG (morceaux du groupe sans la guitare, CC BY-NC 4.0).
 - **Mac** : en préparation (pas encore essayé sur un vrai Mac).
-- **Playbacks JSG** (8 morceaux du groupe sans la guitare, CC BY-NC 4.0) : pack séparé, à copier dans
-  `Musique\JSG Guitar\Playbacks`.
 
 JSG Guitar ne transmet aucune information sur Internet.
 
